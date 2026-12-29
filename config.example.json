@@ -22,7 +22,8 @@
     "statusline": true,
     "billing": true,
     "suggestions": true,
-    "quota": true
+    "quota": true,
+    "insights": true
   },
   "concurrency": {
     "global": 8,
@@ -88,5 +89,47 @@
   "rateLimit": {
     "rpm": null,
     "warnPct": 80
+  },
+  "redaction": {
+    "enabled": true,
+    "secret": true,
+    "pii": true
+  },
+  "audit": {
+    "enabled": false,
+    "mode": "remind",
+    "maxChars": 200000,
+    "categories": {
+      "injection": "remind",
+      "secret": "redact",
+      "pii": "redact",
+      "long": "remind",
+      "review": "remind"
+    },
+    "enabledCategories": {
+      "injection": true,
+      "secret": true,
+      "pii": true,
+      "long": true,
+      "review": true
+    },
+    "customWords": [],
+    "policies": {
+      "providers": {
+        "api.openai.com": {
+          "preset": "openai-style"
+        },
+        "api.anthropic.com": {
+          "preset": "anthropic-style"
+        }
+      },
+      "models": {
+        "model-b": {
+          "preset": "strict",
+          "maxChars": 100000,
+          "customWords": []
+        }
+      }
+    }
   }
 }

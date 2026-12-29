@@ -1,5 +1,21 @@
 # Changelog / 更新日志
 
+## v0.4.0 — 2026-12-30
+
+### English
+- Insights data layer: cache economics (money saved by cached reads, cache-drop attribution counts, keepalive-vs-rebuild cost comparison), latency distribution (TTFT/TPS/duration P50/P95 with slow-request marking), error profile (429/5xx/4xx/timeout/network counts, circuit opens, model-switch records), context health per conversation (growth per request, rounds until compression, tool-result share), cost forecast (today/this week projection, per-conversation cost ranking), side-by-side model comparison, and a per-request waterfall (queue / first token / generation) in the detail dialog.
+- Pre-send audit (local self-check, for reference only, off by default — see refinement below): when enabled, scans outgoing requests locally for suspected prompt injection (instruction override, role impersonation, system-prompt extraction), secret disclosure (API keys, tokens, private keys, passwords), personal information (phone, email, ID card, bank card with Luhn check, address), over-long prompts, and content types that may trigger provider-side review — neutral reminders naming the segment, type and a suggested fix. Three dispositions, configurable globally and per category: remind only (default), hold for panel confirmation, or redact then send; secrets and personal information are auto-redacted by default via the redaction layer, injection/review only remind by default. Local rules with per-category switches and custom words; zero network, zero reporting, only redacted excerpts kept. It never rewrites content to evade provider review.
+- Panel: monitor wall gains cache-economics / latency / error / context-health / forecast / model-comparison cards and an audit section (counts, recent hits, rule switches, disposition mode); rings view gains insights and audit summaries. Dual-view swipe, white/black themes and bilingual UI unchanged.
+- Each new feature is individually switchable (insights / audit). 101 automated tests.
+- Audit refinement (same v0.4.0): pre-send audit is now **off by default** (`audit.enabled=false`, prominent panel switch; zero scanning/blocking/overhead while off). Secret/personal-information auto-redaction moved to an independent redaction layer switch (`redaction`, on by default) that stays effective while the audit is off. Per-provider/per-model audit policies (`audit.policies` by upstream hostname/provider name and by model: categories, disposition, over-long threshold, custom words), resolved by target model (model-specific > provider > default) with the effective source shown in the panel; built-in general/strict/relaxed and vendor-style templates (OpenAI/Anthropic/Google/DeepSeek/domestic) that only adjust local remind/block/redact strictness, for reference only.
+
+### 中文
+- 数据洞察层：缓存经济学（缓存节省金额、掉缓存归因统计、保活 vs 重建成本对比）、延迟分布（TTFT/TPS/总耗时 P50/P95 与慢请求标记）、错误画像（429/5xx/4xx/超时/网络分类、熔断次数、换模型记录）、上下文健康（每对话增长速度、预计压缩轮数、工具结果占比）、费用预测（今日/本周预计花费、单对话成本排行）、模型对比并排表、请求瀑布（排队/首字/生成，明细弹窗展示）。
+- 审计预检（本地自查，仅供参考，默认关闭，见下方修正）：开启后发出前本地扫描疑似注入（指令覆盖/角色冒充/系统提示窃取）、密钥误发（API key/令牌/私钥/密码）、个人信息（手机号/邮箱/身份证/银行卡含 Luhn 校验/地址）、超长提示词、可能触发服务方审核的内容类型——中性提醒哪一段、什么类型、建议怎么改。处置三档全局与每类可配：仅提醒（默认）/ 拦截待面板确认 / 自动脱敏后发送；密钥与个人信息默认自动脱敏（复用脱敏层），注入与审核类默认仅提醒。本地规则可配类别开关与自定义词，零联网零上报，只保存脱敏片段；不提供绕过服务方审核的改写。
+- 面板：监控墙新增缓存经济学/延迟/错误/上下文健康/费用预测/模型对比卡片与审计区（计数、最近命中、规则开关、处置模式）；圆环视图新增数据摘要与审计摘要。双视图丝滑切换、白/黑主题、双语不变。
+- 新增功能逐个可开关（数据洞察 / 审计预检）。自动化测试 101 项。
+- 审计预检修正（同 v0.4.0）：**默认关闭**（`audit.enabled=false`，面板醒目开关手动开启；关闭时不扫描、不拦截、零开销）。密钥/个人信息自动脱敏改为脱敏层独立开关（`redaction`，默认开），审计关闭时仍生效。新增按厂家/模型审计策略（`audit.policies` 按上游域名/供应商名与模型配置类别、处置档、超长阈值、自定义词），请求按目标模型匹配（模型专属 > 厂家 > 默认），面板展示生效策略来源并可选择/编辑；内置通用/严格/宽松与厂家风格模板（OpenAI/Anthropic/Google/DeepSeek/国内厂家），模板只调整本地提醒/拦截/脱敏严格程度，仅供参考。
+
 ## v0.3.0 — 2026-12-29
 
 ### English

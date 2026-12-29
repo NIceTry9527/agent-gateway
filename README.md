@@ -3,13 +3,17 @@
 > ## 🌐 [👉 点击切换到中文版 README](README.zh-CN.md)
 
 
-![Panel overview (fictional demo data)](docs/screenshots/panel-overview.png)
+![Monitor wall (fictional demo data)](docs/screenshots/panel-overview.png)
 
-*Panel overview: one-screen KPIs, cache / TTFT / RPM, ring and line charts. Fictional demo data.*
+*Monitor view (default): dense tiles with threshold colors, sparklines, LIVE status. Swipe sideways for the rings view. Fictional demo data.*
+
+![Activity rings (fictional demo data)](docs/screenshots/ring-view.png)
+
+*Rings view: quota / cache / RPM activity rings with cost, TTFT and billing summaries, in Apple system colors.*
 
 ![Billing reconciliation (fictional demo data)](docs/screenshots/billing.png)
 
-*Billing reconciliation, quota and exhaustion forecast, usage suggestions — data only, for reference only.*
+*Billing reconciliation, insights (cache economics, latency, errors, forecast, model comparison) and the pre-send audit section — data only, for reference only.*
 
 Changelog: [CHANGELOG.md](CHANGELOG.md)
 
@@ -37,7 +41,7 @@ All three protocol entrances are implemented; when the upstream protocol differs
 
 Boundary: subscription logins that forbid changing base_url (e.g. ChatGPT subscription) cannot be intercepted; this project does not pretend otherwise.
 
-## Features (v0.3.0)
+## Features (v0.4.0)
 
 - **Failover**: user-ordered queue (panel drag-and-drop), 429/5xx/network/TTFT-timeout triggers, circuit breaker with cooldown, sticky routing per conversation; manual mode (default) asks in the panel and warns about cache loss, per-trigger auto/manual overrides
 - **Concurrency**: global/per-model/per-conversation limits, queueing with priority (main > subagent > background), cancellable queue
@@ -47,6 +51,8 @@ Boundary: subscription logins that forbid changing base_url (e.g. ChatGPT subscr
 - **Panel**: one-screen five KPIs; donut charts (tokens/cost/context/agent), lines (cache/TTFT/context/cumulative cost), bars (daily/per-model); range session/today/7d/30d, legend click filtering; conversation list switching; request filtering + redacted export; model drag/enable/manual switch; instant policy editing; presets saver/balanced/speed; one-click diagnostics; first-run wizard; config import (diff preview) / export (no secrets); Ctrl+K command palette; anomaly badge; bilingual panel (中文 / English switch at top, follows browser language by default, choice remembered); light/dark, zero CDN
 - **Privacy**: three tiers (strict default / standard redacted metrics / debug temporary with auto-revert and red banner), per-category toggles, redaction preview, unified redaction layer; API keys by reference only (Windows Credential Manager; in-memory degraded mode elsewhere, explicitly reported); purge with report
 - **Billing reconciliation & usage suggestions (v0.3.0)**: per-model input/cached/output unit prices ($/1M tokens), multiplier and service tier; per-request cost detail (input/output/cached-read amounts, unit prices, tier, multiplier, original vs theoretical); neutral difference view vs actual upstream charge (auto from upstream `cost` field or manual entry) with difference trend — data only, marked "for reference", no characterization of any provider; usage suggestions from data thresholds (low cache hit rate, high output/reasoning share, pricey-model share, RPM near limit); quota view per upstream (manual total/balance, low-quota warning) and exhaustion forecast (weighted 1h/24h/7d burn rate, insufficient-sample state); TTFT, output TPS, RPM/TPM (global + per model, configurable limits with near-limit warnings)
+- **Insights (v0.4.0)**: cache economics (savings from cached reads, cache-drop attribution, keepalive-vs-rebuild cost), latency P50/P95 with slow-request marking, error profile (429/5xx/timeout, circuit opens, switch records), per-conversation context health (growth, rounds to compression, tool-result share), today/week cost projection with conversation ranking, side-by-side model comparison, per-request waterfall (queue / first token / generation) in the detail dialog
+- **Pre-send audit (v0.4.0, local self-check, for reference only, off by default)**: `audit.enabled=false` by default — no scanning, no blocking, zero overhead until manually enabled via the prominent panel switch. When enabled it scans outgoing requests locally for suspected injection, secret disclosure, personal information, over-long prompts and content types that may trigger provider-side review, with neutral segment/type/fix reminders. Each vendor and model has its own safety policy, so policies are matched case by case: `audit.policies` configures enabled categories, disposition (remind only / hold for confirmation / redact then send), over-long threshold and custom words per provider (upstream hostname or provider name) and per model; requests resolve by target model (model-specific > provider > default), and the panel shows each model's effective policy source and lets you pick/edit policies. Built-in templates: general / strict / relaxed plus OpenAI / Anthropic / Google / DeepSeek / domestic-vendor styles — templates only adjust how strictly this local check reminds/blocks/redacts, for reference only; see each provider's documentation. Secret/personal-information auto-redaction belongs to the independent redaction layer (`redaction`, on by default) and stays effective while the audit is off; it can be turned off separately. Local rules, zero network/reporting, redacted excerpts only; never rewrites content to evade provider review
 - **Every feature switchable**, panel and config file in sync
 
 ## Memory
@@ -56,7 +62,7 @@ Idle RSS measured ~65MB, heap ~8.6MB. The <50MB target is not met: an empty Node
 ## Tests
 
 ```bash
-npm test   # 66 tests, mock upstreams, zero real quota
+npm test   # 101 tests, mock upstreams, zero real quota
 ```
 
 Covers pass-through fidelity, three-protocol conversion (tools + streaming), failover/circuit/manual confirm, concurrency queue, output cap continuation, budget, compression/trim/dynamic-postpone, cache-drop attribution, presets/diagnostics/wizard, config import/export, privacy tiers/purge/credentials, multi-conversation/status-line MCP, redaction, billing reconciliation (ratio pricing, deviation, suggestions, quota/forecast, RPM). See TEST-REPORT.md.

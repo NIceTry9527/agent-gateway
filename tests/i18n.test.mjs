@@ -2,6 +2,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { suggestions, priceDetail, deviation } from '../src/billing.mjs';
+import { redact } from '../src/redact.mjs';
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log('✔', name); };
@@ -53,6 +54,48 @@ check('i18n: 费用 note 双语', () => {
   assert.ok(d.note.includes('仅供参考') && d.noteEn.includes('for reference only'));
   const v = deviation(d, 1);
   assert.ok(v.noteEn.includes('for reference only'));
+});
+
+
+check('panel: 零外部请求(无 CDN/外链字体/远程 URL)', () => {
+  assert.ok(!/https?:\/\//.test(panel));
+  assert.ok(!/<link\b|@import|url\(\s*['"]?https?/i.test(panel));
+  assert.ok(!/src\s*=\s*["']https?/i.test(panel));
+});
+check('panel: 深色高级感 + 浅色主题 + 关键视觉钩子保留', () => {
+  assert.ok(panel.includes('@media(prefers-color-scheme:dark)'));
+  assert.ok(panel.includes('class="topbar"') && panel.includes('class="langbar"'));
+  for (const id of ['kpis','pieTokens','pieCost','pieCtx','pieAgent','line','bars','diffLine','reqs','palette','billDlg','confirmDlg','wizardDlg'])
+    assert.ok(panel.includes(`id="${id}"`), id);
+  assert.ok(panel.includes('data-preset="saver"') && panel.includes('input[type=checkbox]'));
+});
+
+
+check('panel: 脱敏不打码 Token 计数, 密钥仍打码', () => {
+  const r = redact({ daily: [{ tokens: 12345 }], limits: { maxOutputTokens: 8192 }, panelToken: 'x', apiKey: 'y' });
+  assert.equal(r.daily[0].tokens, 12345);
+  assert.equal(r.limits.maxOutputTokens, 8192);
+  assert.equal(r.panelToken, '***'); assert.equal(r.apiKey, '***');
+});
+
+
+check('panel: 双视图监控墙/圆环 + 丝滑切换 + Apple 色系', () => {
+  for (const id of ['viewport','track','viewMonitor','viewRing','viewMonitorBtn','viewRingBtn','dot0','dot1','ringQuota','ringCache','ringRpm'])
+    assert.ok(panel.includes(`id="${id}"`), id);
+  assert.ok(panel.includes("localStorage.getItem('ag-view')") && panel.includes("localStorage.setItem('ag-view'"));
+  assert.ok(panel.includes('translateX(-50%)') && panel.includes('cubic-bezier(.32,.72,0,1)'));
+  assert.ok(panel.includes('pointerdown') && panel.includes('ArrowRight') && panel.includes('prefers-reduced-motion'));
+  for (const c of ['#007aff','#0a84ff','#30d158','#ff9f0a','#ff375f','#bf5af2']) assert.ok(panel.includes(c), c);
+  assert.ok(panel.includes('-apple-system') && panel.includes('LIVE'));
+});
+
+check('panel: 白/黑双主题可切换记住, 无彩色底/渐变底', () => {
+  assert.ok(panel.includes('--bg:#ffffff') && panel.includes('--bg:#000000'));
+  assert.ok(panel.includes(':root[data-theme=light]') && panel.includes(':root[data-theme=dark]'));
+  assert.ok(panel.includes('id="themeBtn"') && panel.includes("localStorage.getItem('ag-theme')") && panel.includes("localStorage.setItem('ag-theme'"));
+  assert.ok(panel.includes("matchMedia('(prefers-color-scheme: dark)')"));
+  assert.ok(!/radial-gradient|linear-gradient/.test(panel), 'no gradient backgrounds');
+  assert.ok(panel.includes('background:var(--bg)'));
 });
 
 console.log(`\n${passed} i18n tests passed`);

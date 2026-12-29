@@ -18,6 +18,8 @@ import { convertRequest, normalizeResponse, renderResponse, StreamTranslator } f
 import { PRESETS, applyPreset, applyLimits, sortTools, dynamicContent, postponeDynamic,
   trimToolResults, compress, cacheDropReason, budgetDecision, estimateTokens, contextComposition } from './policy.mjs';
 import { priceDetail, deviation, deviationSummary, suggestions, quotaView, forecast, rpmStats } from './billing.mjs';
+import { insights, waterfall } from './insights.mjs';
+import { auditBody, redactBody, auditSummary, defaultAuditConfig, resolveAuditPolicy, providerOf, AUDIT_POLICY_PRESETS } from './audit.mjs';
 import { getCredential, setCredential, deleteCredential, listCredentialRefs, purgeCredentials, credentialBackend } from './credentials.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -37,7 +39,13 @@ export const defaultConfig = {
   features: { failover: true, concurrency: true, metrics: true, panel: true, prefixAudit: true,
     outputLimit: false, compression: false, toolTrim: false, dynamicPostpone: false, toolSort: false,
     cacheAffinity: false, keepalive: false, budget: false, notifications: true, charts: true, statusline: true,
-    billing: true, suggestions: true, quota: true },
+    billing: true, suggestions: true, quota: true, insights: true },
+  // Pre-send audit is OFF by default (audit.enabled=false): zero scanning /
+  // blocking / overhead until manually enabled in the panel or config.
+  audit: structuredClone(defaultAuditConfig), auditConfirmTimeoutMs: 120000,
+  // Redaction layer is independent of the audit: secret/personal-information
+  // auto-redaction before sending stays on even while the audit is off.
+  redaction: { enabled: true, secret: true, pii: true },
   rateLimit: { rpm: null, warnPct: 80 }, // global RPM display/warning limit (not a hard block)
   concurrency: { global: 8, perModel: 4, perConversation: 2 },
   circuit: { failureThreshold: 3, cooldownMs: 60000 },
@@ -93,7 +101,7 @@ export function createState() {
     startedAt: Date.now(), requests: [], conversations: new Map(), health: new Map(),
     running: 0, queued: 0, events: [], notifications: [], pendingConfirmations: new Map(),
     refs: new Map(), debugRecords: [], keepalive: new Map(), debugUntil: 0,
-    daily: new Map(), // date -> {tokens, cost, requests}
+    daily: new Map(), auditHits: [], pendingAudits: new Map(),
   };
 }
 const cap = (arr, n) => { while (arr.length > n) arr.shift(); };
@@ -280,7 +288,7 @@ export function createGateway(cfg) {
   }
 
   async function handleProxy(req, res, inProto) {
-    const rawBody = await readBody(req);
+    let rawBody = await readBody(req);
     let body = null;
     try { body = JSON.parse(rawBody.toString('utf8')); } catch { /* raw pass-through */ }
     const convId = conversationId(req, body || {});
@@ -312,6 +320,51 @@ export function createGateway(cfg) {
     if (conv.model) candidates.sort((a, b) => (b.name === conv.model) - (a.name === conv.model));
     if (!candidates.length) candidates = cfg.models.filter(m => m.enabled !== false);
     if (!candidates.length) return gatewayError(res, 503, 'no upstream model configured');
+    // Target model for policy matching: the requested model if configured,
+    // else the first candidate. Each vendor/model safety policy differs, so
+    // the audit policy is resolved per target (model > provider > default).
+    const targetModel = cfg.models.find(m => m.name === body?.model || m.upstreamModel === body?.model) || candidates[0];
+
+    // Pre-send audit (local self-check, OFF by default): only when manually
+    // enabled does it scan; remind / block-for-confirm / redact per policy.
+    let auditResult = null, bodyRedacted = false;
+    if (cfg.audit?.enabled === true && body) {
+      const policy = resolveAuditPolicy(cfg.audit, targetModel);
+      auditResult = auditBody(body, policy.config);
+      auditResult.policy = { source: policy.source, sourceKey: policy.sourceKey, preset: policy.preset,
+        provider: policy.provider, model: targetModel.name };
+      if (auditResult.hits.length) {
+        const at = Date.now();
+        for (const h of auditResult.hits) state.auditHits.push({ at, conversation: convId, agent,
+          model: targetModel.name, provider: policy.provider, policySource: policy.source, preset: policy.preset, ...h });
+        cap(state.auditHits, 500);
+        notify(state, cfg, 'audit-hit', { conversation: convId, count: auditResult.hits.length,
+          categories: [...new Set(auditResult.hits.map(h => h.category))], action: auditResult.action,
+          model: targetModel.name, policySource: policy.source });
+      }
+      if (auditResult.action === 'block') {
+        const id = 'au_' + Math.random().toString(36).slice(2, 10);
+        const approved = await new Promise(resolve => {
+          const timer = setTimeout(() => { state.pendingAudits.delete(id); resolve(false); }, cfg.auditConfirmTimeoutMs);
+          state.pendingAudits.set(id, { id, conversation: convId, agent, at: Date.now(), hits: auditResult.hits,
+            model: targetModel.name, provider: policy.provider, policySource: policy.source,
+            resolve: v => { clearTimeout(timer); state.pendingAudits.delete(id); resolve(v); } });
+        });
+        if (!approved) { notify(state, cfg, 'audit-blocked', { conversation: convId }); return gatewayError(res, 403, 'pre-send audit: held for confirmation and not approved; review the audit section in the panel'); }
+        // Approved: still redact secrets/PII before sending.
+        const rb = redactBody(body); if (rb.changed) { body = rb.body; rawBody = Buffer.from(JSON.stringify(body), 'utf8'); bodyRedacted = true; }
+      } else if (auditResult.action === 'redact') {
+        const rb = redactBody(body);
+        if (rb.changed) { body = rb.body; rawBody = Buffer.from(JSON.stringify(body), 'utf8'); bodyRedacted = true; notify(state, cfg, 'audit-redacted', { conversation: convId }); }
+      }
+    }
+    // Redaction layer (independent switch, on by default): secret/personal-
+    // information auto-redaction applies whether or not the audit is enabled.
+    if (!bodyRedacted && cfg.redaction?.enabled !== false && body) {
+      const rb = redactBody(body, { secret: cfg.redaction?.secret !== false, pii: cfg.redaction?.pii !== false });
+      if (rb.changed) { body = rb.body; rawBody = Buffer.from(JSON.stringify(body), 'utf8');
+        notify(state, cfg, 'redaction-applied', { conversation: convId }); }
+    }
 
     // budget gate
     const estCost = estimateCost(candidates[0], { input: estimateTokens(body), cached: 0, output: 1000 });
@@ -325,12 +378,13 @@ export function createGateway(cfg) {
 
     const priority = /subagent|child/i.test(String(req.headers['x-agent-role'] || '')) ? 2
       : /background|cron/i.test(String(req.headers['x-agent-role'] || '')) ? 3 : 1;
-    const sems = [];
+    const sems = []; const queueStarted = Date.now(); let queueMs = 0;
     if (cfg.features.concurrency) {
       semGlobal.limit = cfg.concurrency.global;
       sems.push(semGlobal, semFor(semConv, convId, cfg.concurrency.perConversation || 2));
       for (const s of sems) { const ok = await s.acquire(priority, d => { state.queued += d; }); if (!ok) return gatewayError(res, 499, 'queued request cancelled'); }
     }
+    queueMs = Date.now() - queueStarted;
     state.running++;
     const started = Date.now();
     let lastErr = null, modelSwitched = false;
@@ -456,7 +510,7 @@ export function createGateway(cfg) {
           conv.requests++; conv.lastAt = Date.now();
           if (usage) { conv.input += usage.input; conv.cached += usage.cached; conv.output += usage.output; conv.cost += cost; }
           const record = { at: started, conversation: convId, agent, model: model.name, protocol: inProto,
-            status: upRes.statusCode, ttftMs, durationMs,
+            status: upRes.statusCode, ttftMs, durationMs, queueMs, waterfall: waterfall({ queueMs, ttftMs, durationMs }), auditHits: auditResult?.hits.length || 0,
             tps: usage?.output && durationMs > ttftMs ? +(usage.output / ((durationMs - ttftMs) / 1000)).toFixed(1) : null,
             input: usage?.input ?? null, cached: usage?.cached ?? null, output: usage?.output ?? null,
             reasoning: usage?.reasoning ?? null, cachePct, cost: +cost.toFixed(6), billing, actualCharge, deviation: dev,
@@ -525,7 +579,7 @@ export function createGateway(cfg) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.3.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.4.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       mode: cfg.mode, preset: cfg.preset, privacy: cfg.privacy,
       debugUntil: cfg.privacy === 'debug' ? state.debugUntil : null,
       features: cfg.features, concurrency: cfg.concurrency, limits: cfg.limits, budget: cfg.budget,
@@ -550,6 +604,20 @@ export function createGateway(cfg) {
           note: '费用对账仅供参考，实际计费规则以服务方说明为准',
           noteEn: 'Billing reconciliation is for reference only; actual billing rules are as stated by the provider' };
       })() : null,
+      insights: cfg.features.insights ? insights({ records: reqs, conversations: [...state.conversations.values()],
+        models: cfg.models, events: state.events, compression: cfg.compression, keepalive: cfg.keepalive, now }) : null,
+      audit: { enabled: cfg.audit?.enabled === true, config: cfg.audit,
+        redaction: { enabled: cfg.redaction?.enabled !== false, credentials: cfg.redaction?.secret !== false, pii: cfg.redaction?.pii !== false },
+        presets: Object.entries(AUDIT_POLICY_PRESETS).map(([id, p]) => ({ id, label: p.label, labelEn: p.labelEn, note: p.note, noteEn: p.noteEn })),
+        // Effective policy per configured model, with its source, so the
+        // panel can show model-specific vs provider vs default at a glance.
+        perModel: cfg.models.map(m => { const pol = resolveAuditPolicy(cfg.audit || {}, m);
+          return { model: m.name, provider: providerOf(m), source: pol.source, sourceName: pol.sourceKey,
+            preset: pol.preset, enabled: cfg.audit?.enabled === true && pol.config.enabled !== false,
+            mode: pol.config.mode, maxChars: pol.config.maxChars,
+            categories: pol.config.categories, enabledCategories: pol.config.enabledCategories }; }),
+        ...auditSummary(state.auditHits),
+        pending: [...state.pendingAudits.values()].map(({ resolve, ...rest }) => rest) },
       daily: [...state.daily.values()].sort((a, b) => a.date.localeCompare(b.date)),
       keepaliveActive: [...state.keepalive.keys()],
       credentialBackend, rssMB: +(process.memoryUsage().rss / 1048576).toFixed(1),
@@ -581,10 +649,10 @@ export function createGateway(cfg) {
 
   function purge() {
     const report = { requests: state.requests.length, conversations: state.conversations.size,
-      events: state.events.length, debugRecords: state.debugRecords.length, refs: state.refs.size,
+      events: state.events.length, debugRecords: state.debugRecords.length, refs: state.refs.size, auditHits: state.auditHits.length,
       credentialRefs: purgeCredentials(), files: [] };
     state.requests = []; state.conversations.clear(); state.events = []; state.notifications = [];
-    state.debugRecords = []; state.refs.clear(); state.daily.clear();
+    state.debugRecords = []; state.refs.clear(); state.daily.clear(); state.auditHits = [];
     for (const k of state.keepalive.values()) clearInterval(k.timer);
     state.keepalive.clear();
     if (cfg.dataDir && fs.existsSync(cfg.dataDir)) {
@@ -689,6 +757,11 @@ export function createGateway(cfg) {
             m.quota = { ...(m.quota || {}), ...(payload.quota || {}) };
             saveConfig(cfg);
             return sendJson(res, 200, { ok: true, quota: quotaView(m, state.requests.filter(r => r.model === m.name).reduce((s, r) => s + r.cost, 0)) });
+          }
+          if (url.pathname === '/__panel/api/audit/confirm') {
+            const pending = state.pendingAudits.get(payload.id);
+            if (pending) pending.resolve(payload.approve === true);
+            return sendJson(res, 200, { ok: !!pending });
           }
           if (url.pathname === '/__panel/api/notifications/read') {
             state.notifications.forEach(n => { n.read = true; });
