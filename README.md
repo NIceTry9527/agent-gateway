@@ -1,5 +1,8 @@
 # agent-gateway
 
+> ## 🌐 [👉 点击切换到中文版 README](README.zh-CN.md)
+
+
 A transparent local gateway plugin between AI agents and model providers: model failover, concurrency control, cache-prefix and context management, metrics, and a one-screen local panel.
 
 **Not a CC Switch-style desktop app, not a Magpie-style third-party gateway.** One lightweight background process plus a local web panel. Same-protocol traffic keeps its native shape — no injected prompts or fields, no tool reordering, no tracking headers, SSE passed through as it arrives, upstream errors returned raw. Interventions (output cap, compression, dynamic-content postponing, tool sorting, keepalive) are off by default and individually switchable; with everything off it is a transparent pipe.
