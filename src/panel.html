@@ -345,6 +345,21 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  <div class="chart-note" data-i18n="auditNote">开启后发出前本地扫描疑似注入、密钥误发、个人信息、超长提示词与可能触发服务方审核的内容类型，按目标模型的生效策略（模型专属 &gt; 厂家 &gt; 默认）处置；模板只调整本地提醒/拦截/脱敏/断开的严格程度，仅供参考，以各厂家说明为准。不联网、不上报，只保存脱敏片段。</div>
 </div>
 
+<div class="card"><div class="k"><span data-i18n="optTitle">提示词优化与子对话拆分（本地分析，仅建议）</span> <span id="optBadge" class="chip" style="display:none"></span></div>
+ <div class="toolbar" style="margin-bottom:10px">
+  <label><span data-i18n="optType">识别类型</span> <select id="optType"></select></label>
+  <label><input type="checkbox" id="optApply"> <span data-i18n="optApply">确认后应用到后续请求（默认关）</span></label>
+  <button id="optAnalyze" class="primary" data-i18n="optAnalyze">分析</button>
+  <button id="optApplyPreview" data-i18n="optApplyPreview">一键应用预览（看 diff）</button>
+  <button id="optExportSplit" data-i18n="optExportSplit">导出子对话请求包</button>
+  <button id="optSendSplit" data-i18n="optSendSplit">确认拆分并并行发送</button>
+ </div>
+ <textarea id="optText" rows="5" style="width:100%;box-sizing:border-box" data-i18n-ph="optPlaceholder" placeholder="粘贴提示词分析；不填则显示最近一次请求的分析（不保存原文）"></textarea>
+ <div id="optResult" class="mini muted" style="margin-top:10px"></div>
+ <div id="optDiff" class="mini" style="margin-top:8px;white-space:pre-wrap"></div>
+ <div class="chart-note" data-i18n="optNote">本地规则分析：先分类型（文字润色/首稿/结构/翻译摘要、编程、数据、工具）再看模型能不能理解；默认只给建议不改原文，一键应用只做结构标注/去重/动态后置，可撤销。子对话拆分分直接拆与讨论后拆，默认预览确认，不自动拆。</div>
+</div>
+
 <div class="card"><div class="k"><span data-i18n="requestsTitle">请求明细（点击行看费用明细）</span>
  <select id="reqFilter"><option value="" data-i18n="filterAll">全部</option><option value="cache-drop" data-i18n="filterCacheDrop">掉缓存</option><option value="switched" data-i18n="filterSwitched">换模型</option><option value="compressed" data-i18n="filterCompressed">压缩</option><option value="failed" data-i18n="filterFailed">失败</option></select>
  <button id="exportReqs" data-i18n="exportRedacted">导出（脱敏）</button></div>
@@ -387,6 +402,7 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  <div class="ring-wide">
   <div class="card"><div class="k" data-i18n="insightsSummaryTitle">数据摘要</div><div id="ringInsights" class="mini muted"></div></div>
   <div class="card"><div class="k" data-i18n="auditTitle">审计预检（本地自查，仅供参考）</div><div id="ringAudit" class="mini muted"></div></div>
+  <div class="card"><div class="k" data-i18n="optTitle">提示词优化与子对话拆分（本地分析，仅建议）</div><div id="ringOpt" class="mini muted"></div></div>
  </div>
  <div class="card ring-card"><div class="k" data-i18n="ringMore">更多</div>
   <div class="toolbar"><button id="ringToMonitor" data-i18n="viewMonitor">监控墙</button>
@@ -517,6 +533,7 @@ auditApplyModel:'应用到该模型',auditApplyProvider:'应用到该厂家',aud
 auditSrc_model:'模型专属策略',auditSrc_provider:'厂家策略',auditSrc_default:'默认策略',
 auditEffective:'生效策略',auditProvider:'厂家',auditPresetNone:'无模板',
 wfTitle:'请求瀑布',wfQueue:'排队',wfFirst:'首字',wfGen:'生成',wfTotal:'总计',
+optTitle:'提示词优化与子对话拆分（本地分析，仅建议）',optType:'识别类型',optApply:'确认后应用到后续请求（默认关）',optAnalyze:'分析',optApplyPreview:'一键应用预览（看 diff）',optExportSplit:'导出子对话请求包',optSendSplit:'确认拆分并并行发送',optPlaceholder:'粘贴提示词分析；不填则显示最近一次请求的分析（不保存原文）',optNote:'本地规则分析：先分类型（文字润色/首稿/结构/翻译摘要、编程、数据、工具）再看模型能不能理解；默认只给建议不改原文，一键应用只做结构标注/去重/动态后置，可撤销。子对话拆分分直接拆与讨论后拆，默认预览确认，不自动拆。',optScore:'理解度',optIssues:'问题与建议',optSaving:'预计节省',optCache:'缓存影响',optSplit:'拆分模式',optSubtasks:'子对话',optShared:'共享前缀',optDepends:'依赖',optNone:'暂无分析，发一次请求或粘贴提示词点分析。',optAuto:'自动识别',feat_promptOptimizer:'提示词优化',feat_splitter:'子对话拆分',split_direct:'直接拆分',split_discuss:'讨论后拆分',split_none:'无需拆分',optUndo:'撤销（恢复原文）',optApplied:'已应用变换',optSummary:'子对话汇总',
 ringSaved:'缓存节省',ringForecast:'今日预计',ringAuditHits:'审计命中',ringErrRate:'错误率'},
 en:{notifications:'Notifications',paletteHint:'Ctrl+K command palette',loading:'Loading…',
 debugBar:'⚠ Debug privacy mode is on: full requests/responses are being recorded; it will switch back to strict automatically.',
@@ -610,6 +627,7 @@ auditApplyModel:'Apply to this model',auditApplyProvider:'Apply to this provider
 auditSrc_model:'Model-specific policy',auditSrc_provider:'Provider policy',auditSrc_default:'Default policy',
 auditEffective:'Effective policy',auditProvider:'Provider',auditPresetNone:'No template',
 wfTitle:'Request waterfall',wfQueue:'Queue',wfFirst:'First token',wfGen:'Generation',wfTotal:'Total',
+optTitle:'Prompt optimization & sub-conversation split (local, suggestions only)',optType:'Detected type',optApply:'Apply to later requests after confirmation (off by default)',optAnalyze:'Analyze',optApplyPreview:'Apply preview (diff)',optExportSplit:'Export subtask bundle',optSendSplit:'Confirm split & send in parallel',optPlaceholder:'Paste a prompt to analyze; empty shows the latest request analysis (original not stored)',optNote:'Local rules: classify first (polish/draft/structure/transform, code, data, tools), then check whether the model can understand it. Suggestions only by default; one-click apply only labels structure, dedupes and moves dynamic lines last, and is reversible. Splitting has direct and discuss-first modes; preview and confirmation by default, never automatic.',optScore:'Comprehension',optIssues:'Issues & suggestions',optSaving:'Estimated saving',optCache:'Cache impact',optSplit:'Split mode',optSubtasks:'Sub-conversations',optShared:'Shared prefix',optDepends:'depends on',optNone:'No analysis yet. Send a request or paste a prompt and analyze.',optAuto:'Auto-detect',feat_promptOptimizer:'Prompt optimizer',feat_splitter:'Sub-conversation splitter',split_direct:'Direct split',split_discuss:'Discuss first',split_none:'No split needed',optUndo:'Undo (restore original)',optApplied:'Applied transforms',optSummary:'Sub-conversation summary',
 ringSaved:'Cache savings',ringForecast:'Projected today',ringAuditHits:'Audit hits',ringErrRate:'Error rate'}};
 const $=id=>document.getElementById(id);
 let theme=new URLSearchParams(location.search).get('theme')||localStorage.getItem('ag-theme');
@@ -830,6 +848,38 @@ function renderInsightsAudit(){
  }
 }
 
+
+let optPreview=null,optOriginal='';
+function optIssueHtml(x){return `<div class="audit-hit"><span class="chip">${escHtml(x.severity||'')}</span> <b>${escHtml(lang==='en'?(x.messageEn||x.message):x.message)}</b>${x.excerpt?`<div class="ex">${escHtml(x.excerpt)}</div>`:''}<div>${escHtml(lang==='en'?(x.suggestionEn||x.suggestion):x.suggestion)}</div></div>`}
+function renderOptimizer(analysis,splitMode,preview){
+ const O=S.optimizer||{},last=analysis||O.last,sp=preview||S.splitter?.last?.preview,mode=splitMode||S.splitter?.last;
+ if(document.activeElement!==$('optApply'))$('optApply').checked=O.apply===true;
+ const sel=$('optType');
+ if(document.activeElement!==sel){const cur=sel.value;
+  sel.innerHTML=`<option value="">${t('optAuto')}</option>`+(O.types||[]).map(x=>`<option value="${x.id}">${escHtml(lang==='en'?x.labelEn:x.label)}</option>`).join('');
+  sel.value=cur||last?.type||'';}
+ if(!last){$('optResult').textContent=t('optNone');$('ringOpt').innerHTML=row(t('optScore'),'—');return}
+ $('optBadge').style.display='inline-block';$('optBadge').textContent=t('optScore')+' '+last.score;
+ let html=row(t('optType'),escHtml(lang==='en'?(last.typeLabelEn||last.type):(last.typeLabel||last.type))+' · '+Math.round((last.confidence||0)*100)+'%')
+  +row(t('optScore'),last.score+' / 100')
+  +row(t('optSaving'),(last.estimatedTokenSaving||0)+' tok'+(last.estimatedCostSaving!=null?' · $'+last.estimatedCostSaving:''))
+  +row(t('optCache'),escHtml(lang==='en'?(last.cacheImpact?.noteEn||''): (last.cacheImpact?.note||'')))
+  +`<div class="k" style="margin-top:10px">${t('optIssues')}</div>`
+  +((last.issues||[]).length?last.issues.map(optIssueHtml).join(''):row('',t('noSuggestions')));
+ if(mode)html+=row(t('optSplit'),t(mode.mode==='direct'?'split_direct':mode.mode==='discuss-first'?'split_discuss':'split_none')+' · '+escHtml(lang==='en'?(mode.reasonEn||''): (mode.reason||'')));
+ if(sp?.subtasks?.length){optPreview=sp;
+  html+=`<div class="k" style="margin-top:10px">${t('optSubtasks')} (${sp.subtasks.length})</div>`
+   +row(t('optShared'),escHtml((sp.sharedPrefix||'').slice(0,160)))
+   +sp.subtasks.map(x=>row(escHtml(lang==='en'?(x.titleEn||x.title):x.title),escHtml(lang==='en'?(x.goalEn||x.goal):x.goal)+(x.dependsOn?.length?' · '+t('optDepends')+' '+x.dependsOn.join(','):''))).join('')
+   +row(t('optSaving'),'cache '+sp.estimated.cacheSavingPct+'% · cost '+sp.estimated.costSavingPct+'%');}
+ const sum=S.splitter?.results;
+ if(sum)html+=row(t('optSummary'),escHtml(lang==='en'?sum.summaryEn:sum.summary));
+ $('optResult').innerHTML=html;
+ $('ringOpt').innerHTML=row(t('optType'),escHtml(lang==='en'?(last.typeLabelEn||last.type):(last.typeLabel||last.type)))
+  +row(t('optScore'),last.score+' / 100')+row(t('optSaving'),(last.estimatedTokenSaving||0)+' tok')
+  +(mode?row(t('optSplit'),t(mode.mode==='direct'?'split_direct':mode.mode==='discuss-first'?'split_discuss':'split_none')):'');
+}
+
 async function refresh(){S=await(await api('/__panel/api/stats?range='+$('range').value+(selConv?'&conversation='+encodeURIComponent(selConv):''))).json();
  const last=S.requests[S.requests.length-1];
  $('sub').textContent=t('subLine',{version:S.version,sec:Math.round(S.uptimeMs/1000),running:S.running,queued:S.queued,rss:S.rssMB,backend:S.credentialBackend});
@@ -930,7 +980,7 @@ async function refresh(){S=await(await api('/__panel/api/stats?range='+$('range'
     <table><tr><td>${t('wfQueue')}</td><td>${w.queueMs}ms</td></tr><tr><td>${t('wfFirst')}</td><td>${w.firstTokenMs}ms</td></tr>
     <tr><td>${t('wfGen')}</td><td>${w.generationMs}ms</td></tr><tr><td>${t('wfTotal')}</td><td>${w.totalMs}ms</td></tr></table>`}
   $('billDlg').showModal();});
- renderInsightsAudit();
+ renderInsightsAudit();renderOptimizer();
  $('events').innerHTML=S.events.slice(-12).reverse().map(e=>`<div>${new Date(e.at).toLocaleTimeString(lang==='zh'?'zh-CN':'en-US')} ${e.type} ${e.from||e.model||''} ${e.to?'→ '+e.to:''} ${e.reason||''}</div>`).join('')||t('noEvents');
  const pending=S.pendingConfirmations[0];
  if(pending&&confirmId!==pending.id){confirmId=pending.id;
@@ -980,6 +1030,24 @@ $('auditClearPolicy').onclick=()=>{const m=$('auditPolicyModel').value;const pro
  post('/__panel/api/config',{audit:{policies}}).then(refresh)};
 $('auditYes').onclick=()=>{post('/__panel/api/audit/confirm',{id:auditConfirmId,approve:true});$('auditDlg').close();auditConfirmId=null;setTimeout(refresh,300)};
 $('auditNo').onclick=()=>{post('/__panel/api/audit/confirm',{id:auditConfirmId,approve:false});$('auditDlg').close();auditConfirmId=null;setTimeout(refresh,300)};
+
+$('optAnalyze').onclick=async()=>{const text=$('optText').value;if(!text.trim()){renderOptimizer();return}
+ const r=await post('/__panel/api/optimize/analyze',{text,type:$('optType').value||undefined});
+ renderOptimizer(r.analysis,r.splitMode,r.preview)};
+$('optType').onchange=()=>{if($('optText').value.trim())$('optAnalyze').click()};
+$('optApply').onchange=()=>post('/__panel/api/optimize/confirm-apply',{apply:$('optApply').checked}).then(refresh);
+$('optApplyPreview').onclick=async()=>{const text=$('optText').value;if(!text.trim())return;optOriginal=text;
+ const r=await post('/__panel/api/optimize/apply-preview',{text});
+ $('optDiff').innerHTML=row(t('optApplied'),(r.applied||[]).join(', ')||'—')
+  +(r.diff||[]).map(d=>`<div class="audit-hit"><b>${escHtml(lang==='en'?(d.labelEn||d.label||d.kind):(d.label||d.kind))}</b><div class="ex">- ${escHtml(String(d.before||'').slice(0,300))}</div><div class="ex">+ ${escHtml(String(d.after||'').slice(0,300))}</div></div>`).join('')
+  +`<button id="optUndoBtn">${t('optUndo')}</button>`;
+ $('optText').value=r.text;
+ const u=$('optUndoBtn');if(u)u.onclick=()=>{$('optText').value=optOriginal;$('optDiff').innerHTML=''}};
+$('optExportSplit').onclick=async()=>{const r=await post('/__panel/api/split/confirm',{text:$('optText').value,preview:optPreview,send:false});
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(r.bundle,null,2)],{type:'application/json'}));
+ a.download='splitter-requests.json';a.click()};
+$('optSendSplit').onclick=async()=>{const r=await post('/__panel/api/split/confirm',{text:$('optText').value,preview:optPreview,send:true});
+ $('optDiff').textContent=r.summary?(lang==='en'?r.summary.summaryEn:r.summary.summary):JSON.stringify(r);refresh()};
 $('bell').onclick=()=>post('/__panel/api/notifications/read',{}).then(refresh);
 const cmds=()=>[[t('cmdDiagnose'),()=>$('diagnose').click()],[t('cmdWizard'),()=>$('wizardBtn').click()],
  [t('cmdPresetSaver'),()=>post('/__panel/api/preset',{name:'saver'}).then(refresh)],

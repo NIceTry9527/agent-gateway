@@ -20,6 +20,8 @@ import { PRESETS, applyPreset, applyLimits, sortTools, dynamicContent, postponeD
 import { priceDetail, deviation, deviationSummary, suggestions, quotaView, forecast, rpmStats } from './billing.mjs';
 import { insights, waterfall } from './insights.mjs';
 import { auditBody, redactBody, auditSummary, defaultAuditConfig, resolveAuditPolicy, providerOf, AUDIT_POLICY_PRESETS } from './audit.mjs';
+import { PROMPT_TYPES, analyzePrompt, applyOptimization } from './prompt-optimizer.mjs';
+import { detectSplitMode, splitPreview, buildSubtaskRequests, toRequestBundle, summarizeResults } from './splitter.mjs';
 import { getCredential, setCredential, deleteCredential, listCredentialRefs, purgeCredentials, credentialBackend } from './credentials.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -39,7 +41,11 @@ export const defaultConfig = {
   features: { failover: true, concurrency: true, metrics: true, panel: true, prefixAudit: true,
     outputLimit: false, compression: false, toolTrim: false, dynamicPostpone: false, toolSort: false,
     cacheAffinity: false, keepalive: false, budget: false, notifications: true, charts: true, statusline: true,
-    billing: true, suggestions: true, quota: true, insights: true },
+    billing: true, suggestions: true, quota: true, insights: true, promptOptimizer: true, splitter: true },
+  // Prompt optimization: local analysis, suggestions only by default.
+  // apply=false means the original prompt is never rewritten automatically;
+  // the user confirms in the panel before it applies to later requests.
+  optimizer: { apply: false },
   // Pre-send audit is OFF by default (audit.enabled=false): zero scanning /
   // blocking / overhead until manually enabled in the panel or config.
   audit: structuredClone(defaultAuditConfig), auditConfirmTimeoutMs: 120000,
@@ -101,7 +107,7 @@ export function createState() {
     startedAt: Date.now(), requests: [], conversations: new Map(), health: new Map(),
     running: 0, queued: 0, events: [], notifications: [], pendingConfirmations: new Map(),
     refs: new Map(), debugRecords: [], keepalive: new Map(), debugUntil: 0,
-    daily: new Map(), auditHits: [], pendingAudits: new Map(),
+    daily: new Map(), auditHits: [], pendingAudits: new Map(), optimizerLast: null, splitLast: null, splitResults: null,
   };
 }
 const cap = (arr, n) => { while (arr.length > n) arr.shift(); };
@@ -210,6 +216,35 @@ function upstreamRequest(model, reqPath, headers, bodyBuf, ttftTimeoutMs) {
 const readBody = async req => { const c = []; for await (const x of req) c.push(x); return Buffer.concat(c); };
 const sendJson = (res, status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
 const gatewayError = (res, status, msg, extra = {}) => sendJson(res, status, { error: { message: 'agent-gateway: ' + redact(msg), type: 'gateway_error', ...extra } });
+
+
+export function lastUserText(body) {
+  const msgs = body?.messages || body?.input;
+  if (typeof body?.input === 'string') return body.input;
+  if (!Array.isArray(msgs)) return '';
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    if (m?.role && m.role !== 'user') continue;
+    if (typeof m?.content === 'string') return m.content;
+    if (Array.isArray(m?.content)) return m.content.map(c => c?.text || '').join('\n');
+    if (typeof m === 'string') return m;
+  }
+  return '';
+}
+function setLastUserText(body, text) {
+  const msgs = body?.messages || body?.input;
+  if (typeof body?.input === 'string') { body.input = text; return true; }
+  if (!Array.isArray(msgs)) return false;
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    if (m?.role && m.role !== 'user') continue;
+    if (typeof m?.content === 'string') { m.content = text; return true; }
+    return false;
+  }
+  return false;
+}
+const redactExcerpts = obj => JSON.parse(JSON.stringify(obj, (k, v) =>
+  (k === 'excerpt' || k === 'content') && typeof v === 'string' ? redact(v).slice(0, 200) : v));
 
 export function createGateway(cfg) {
   const state = createState();
@@ -324,6 +359,34 @@ export function createGateway(cfg) {
     // else the first candidate. Each vendor/model safety policy differs, so
     // the audit policy is resolved per target (model > provider > default).
     const targetModel = cfg.models.find(m => m.name === body?.model || m.upstreamModel === body?.model) || candidates[0];
+
+    // Prompt optimization + sub-conversation split detection (local rules,
+    // suggestions only): analysis never rewrites the prompt unless the user
+    // confirmed apply in the panel (optimizer.apply, off by default).
+    if (body && (cfg.features.promptOptimizer || cfg.features.splitter)) {
+      const promptText = lastUserText(body);
+      if (promptText) {
+        if (cfg.features.promptOptimizer) {
+          const price = targetModel.price ? { input: targetModel.price.input, ratio: targetModel.ratio ?? targetModel.price.ratio ?? 1 } : undefined;
+          state.optimizerLast = { at: Date.now(), conversation: convId, model: targetModel.name,
+            ...redactExcerpts(analyzePrompt(promptText, { price })) };
+          if (cfg.optimizer?.apply === true) {
+            const applied = applyOptimization(promptText);
+            if (applied.applied.length && setLastUserText(body, applied.text)) {
+              rawBody = Buffer.from(JSON.stringify(body), 'utf8');
+              state.optimizerLast.applied = applied.applied;
+              notify(state, cfg, 'prompt-optimized', { conversation: convId, applied: applied.applied });
+            }
+          }
+        }
+        if (cfg.features.splitter) {
+          const input = { messages: body.messages || body.input, text: promptText };
+          const mode = detectSplitMode(input);
+          state.splitLast = { at: Date.now(), conversation: convId, ...mode,
+            preview: mode.mode === 'none' ? null : redactExcerpts(splitPreview(input)) };
+        }
+      }
+    }
 
     // Pre-send audit (local self-check, OFF by default): only when manually
     // enabled does it scan; remind / block-for-confirm / redact / disconnect
@@ -598,7 +661,7 @@ export function createGateway(cfg) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.4.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.5.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       mode: cfg.mode, preset: cfg.preset, privacy: cfg.privacy,
       debugUntil: cfg.privacy === 'debug' ? state.debugUntil : null,
       features: cfg.features, concurrency: cfg.concurrency, limits: cfg.limits, budget: cfg.budget,
@@ -637,6 +700,8 @@ export function createGateway(cfg) {
             categories: pol.config.categories, enabledCategories: pol.config.enabledCategories }; }),
         ...auditSummary(state.auditHits),
         pending: [...state.pendingAudits.values()].map(({ resolve, ...rest }) => rest) },
+      optimizer: { apply: cfg.optimizer?.apply === true, types: PROMPT_TYPES, last: state.optimizerLast },
+      splitter: { last: state.splitLast, results: state.splitResults },
       daily: [...state.daily.values()].sort((a, b) => a.date.localeCompare(b.date)),
       keepaliveActive: [...state.keepalive.keys()],
       credentialBackend, rssMB: +(process.memoryUsage().rss / 1048576).toFixed(1),
@@ -671,7 +736,7 @@ export function createGateway(cfg) {
       events: state.events.length, debugRecords: state.debugRecords.length, refs: state.refs.size, auditHits: state.auditHits.length,
       credentialRefs: purgeCredentials(), files: [] };
     state.requests = []; state.conversations.clear(); state.events = []; state.notifications = [];
-    state.debugRecords = []; state.refs.clear(); state.daily.clear(); state.auditHits = [];
+    state.debugRecords = []; state.refs.clear(); state.daily.clear(); state.auditHits = []; state.optimizerLast = null; state.splitLast = null; state.splitResults = null;
     for (const k of state.keepalive.values()) clearInterval(k.timer);
     state.keepalive.clear();
     if (cfg.dataDir && fs.existsSync(cfg.dataDir)) {
@@ -781,6 +846,44 @@ export function createGateway(cfg) {
             const pending = state.pendingAudits.get(payload.id);
             if (pending) pending.resolve(payload.approve === true);
             return sendJson(res, 200, { ok: !!pending });
+          }
+          if (url.pathname === '/__panel/api/optimize/analyze') {
+            const price = cfg.models[0]?.price ? { input: cfg.models[0].price.input, ratio: cfg.models[0].ratio ?? cfg.models[0].price.ratio ?? 1 } : undefined;
+            const analysis = analyzePrompt(String(payload.text || ''), { type: payload.type || undefined, price });
+            const splitMode = detectSplitMode({ messages: payload.messages, text: String(payload.text || '') });
+            return sendJson(res, 200, { ok: true, analysis, splitMode,
+              preview: splitMode.mode === 'none' ? null : splitPreview({ messages: payload.messages, text: String(payload.text || '') }, { type: analysis.type === 'code' ? 'code' : 'text' }) });
+          }
+          if (url.pathname === '/__panel/api/optimize/apply-preview') {
+            return sendJson(res, 200, { ok: true, ...applyOptimization(String(payload.text || '')) });
+          }
+          if (url.pathname === '/__panel/api/optimize/confirm-apply') {
+            cfg.optimizer = { ...(cfg.optimizer || {}), apply: payload.apply === true };
+            saveConfig(cfg);
+            return sendJson(res, 200, { ok: true, apply: cfg.optimizer.apply });
+          }
+          if (url.pathname === '/__panel/api/split/preview') {
+            const input = { messages: payload.messages, text: String(payload.text || '') };
+            return sendJson(res, 200, { ok: true, mode: detectSplitMode(input), preview: splitPreview(input, { type: payload.type, sharedPrefix: payload.sharedPrefix }) });
+          }
+          if (url.pathname === '/__panel/api/split/confirm') {
+            const preview = payload.preview || splitPreview({ messages: payload.messages, text: String(payload.text || '') }, { type: payload.type });
+            const model = cfg.models.find(m => m.name === payload.model) || cfg.models[0];
+            const requests = buildSubtaskRequests(preview, { model: model?.name });
+            if (!payload.send) return sendJson(res, 200, { ok: true, bundle: toRequestBundle(preview, { model: model?.name }), requests });
+            if (!model) return sendJson(res, 200, { ok: false, error: 'no model configured' });
+            const results = await Promise.all(requests.map(async r => {
+              try {
+                const b = { model: model.upstreamModel || model.name, messages: r.messages, stream: false };
+                const { upRes } = await callUpstream(model, 'chat', { headers: {} }, b, Buffer.from(JSON.stringify(b)));
+                const chunks = []; for await (const c of upRes) chunks.push(c);
+                let text = ''; try { text = normalizeResponse(JSON.parse(Buffer.concat(chunks).toString('utf8')), model.protocol || 'chat').text; } catch {}
+                return { id: r.id, title: r.title, status: upRes.statusCode < 400 ? 'done' : 'failed', text };
+              } catch (e) { return { id: r.id, title: r.title, status: 'failed', error: redact(e.message) }; }
+            }));
+            state.splitResults = summarizeResults(results);
+            notify(state, cfg, 'split-done', { total: state.splitResults.total, done: state.splitResults.done });
+            return sendJson(res, 200, { ok: true, results, summary: state.splitResults });
           }
           if (url.pathname === '/__panel/api/notifications/read') {
             state.notifications.forEach(n => { n.read = true; });

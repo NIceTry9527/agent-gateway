@@ -23,7 +23,9 @@
     "billing": true,
     "suggestions": true,
     "quota": true,
-    "insights": true
+    "insights": true,
+    "promptOptimizer": true,
+    "splitter": true
   },
   "concurrency": {
     "global": 8,
@@ -131,5 +133,8 @@
         }
       }
     }
+  },
+  "optimizer": {
+    "apply": false
   }
 }
