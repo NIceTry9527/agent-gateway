@@ -1,5 +1,17 @@
 # Changelog / 更新日志
 
+## v0.5.1 — 2026-12-30
+
+### English
+- Split rules: each sub-session is fixed to one module/subtask for its whole lifetime — duty card (name / scope / status) in the panel, fixed-responsibility instruction in exported/sent requests, and out-of-scope follow-ups are flagged to return to the main conversation (`checkScope`). Single-turn Q&A, look-up-one-line and no-tool short tasks are classified as short tasks that stay in the main conversation (panel explains why); they are never split out and no filler rounds are generated. Parallel scope is checked before confirmation: identical or near-identical prompts are deduplicated and merged instead of being sent to multiple sessions, same file/module scope merges into one fixed session, and remaining topic overlap is warned about in the preview (`merged` / `overlaps`).
+- Orca compatibility (in addition to DSH / Codex): point the provider `baseURL` in Orca's agent settings at `http://127.0.0.1:57322/v1`. Orca workspaces/tabs are recognised from `x-orca-workspace` / `x-orca-session` headers (URL-encoded values decoded), an Orca user-agent, or `metadata.orca`; conversations are keyed by workspace + tab and grouped in the panel's Orca workspace & session division view (manager vs worker tabs). Manager/worker division prose and P1–P6 phases are parsed, split subtasks map onto manager/worker tab names, and the panel exports an Orca import manifest (`agent-gateway/orca-import` JSON: workspace, session names, fixed responsibilities, shared prefix, phases, per-session messages). Preview-and-confirm by default; nothing splits or sends automatically.
+- 181 automated tests (167 previous + 14 split-rules/Orca).
+
+### 中文
+- 子对话拆分规则：子会话固定只完成那一项的开发和完善——面板职责卡显示名称/范围/状态，导出与发送的请求带固定职责指令，范围外后续请求提示回主会话（`checkScope`）。单轮问答、只查一行或不用工具的短活识别后并入主会话（面板说明原因），不单独开会话、不刻意凑轮数。并行确认前做范围检查：同一道题或完全相同/近乎相同的提示词去重合并，不发到多个会话反复跑；同一文件/模块范围合并为一个固定子会话；其余主题重叠在预览中警告（`merged` / `overlaps`）。
+- Orca 兼容（除 DSH / Codex 外）：在 Orca 智能体设置里把供应商 `baseURL` 指向 `http://127.0.0.1:57322/v1`。通过 `x-orca-workspace` / `x-orca-session` 请求头（URL 编码值自动解码）、Orca User-Agent 或 `metadata.orca` 识别工作区/标签，对话按工作区+标签抓取，面板展示 Orca 工作区与会话分工视图（经理/员工标签）。可解析经理/员工分工文案与 P1–P6 阶段，拆分预览把子任务映射到经理/员工标签命名，面板可导出 Orca 导入清单（`agent-gateway/orca-import` JSON：工作区、会话名、固定职责、共享前缀、阶段、每会话消息）。默认预览确认，不自动拆、不自动发送。
+- 自动化测试 181 项（原 167 项 + 拆分规则/Orca 14 项）。
+
 ## v0.4.0 — 2026-12-30
 
 ### English

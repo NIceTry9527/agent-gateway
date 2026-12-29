@@ -130,9 +130,45 @@ function collectSignals(input, opts = {}) {
   };
 }
 
+// ---- short tasks stay in the main conversation ---------------------------
+//
+// Fixed sub-sessions each own one module/subtask for its whole lifetime.
+// Single-turn Q&A, look-up-one-line jobs and no-tool short work belong in
+// the main conversation: never split them out, never pad rounds to fill a
+// sub-session.
+
+const TOOL_NEED_RE = /运行|执行|安装|部署|修改文件|编辑文件|写代码|开发|实现|重构|测试|构建|run|execute|install|deploy|implement|refactor|build|edit (?:the )?file/i;
+const LOOKUP_RE = /查一下|查一查|看一下|第几行|哪一行|是什么|什么意思|解释一下|翻译|look up|which line|what is|what does|explain|translate/i;
+
+export function classifyShortTask(input, opts = {}) {
+  const { text, signals: s } = collectSignals(input, opts);
+  const toolsDeclared = Array.isArray(input && input.tools) && input.tools.length > 0;
+  const numbered = s.numberedItems;
+  let kind = null;
+  if (text.trim() && s.turns <= 1 && numbered <= 1 && s.fileCount <= 1) {
+    if (LOOKUP_RE.test(text) && s.chars <= 400) kind = 'single-line-lookup';
+    else if (!toolsDeclared && !TOOL_NEED_RE.test(text) && s.chars <= 240) kind = 'no-tool-short';
+    else if (s.questions <= 1 && s.chars <= 160) kind = 'single-turn-qa';
+  }
+  const reasons = {
+    'single-turn-qa': ['单轮问答并入主会话，不单独开子会话', 'Single-turn Q&A stays in the main conversation; no separate sub-session'],
+    'single-line-lookup': ['只查一行/单个事实的短活并入主会话，不单独开子会话', 'A look-up-one-line short task stays in the main conversation; no separate sub-session'],
+    'no-tool-short': ['不用工具的短活并入主会话，不单独开子会话，也不凑轮数', 'A no-tool short task stays in the main conversation; no separate sub-session and no padded rounds'],
+  };
+  return {
+    short: !!kind,
+    kind,
+    stayInMain: !!kind,
+    reason: kind ? reasons[kind][0] : '',
+    reasonEn: kind ? reasons[kind][1] : '',
+    signals: { chars: s.chars, turns: s.turns, numberedItems: numbered, questions: s.questions, toolsDeclared },
+  };
+}
+
 export function detectSplitMode(input, opts = {}) {
   const { signals } = collectSignals(input, opts);
   const s = signals;
+  const shortTask = classifyShortTask(input, opts);
   let mode = 'none';
   let reason = '内容较短或子任务不明确，暂不需要拆分';
   let reasonEn = 'The content is short or the subtasks are not clear yet, so splitting is not needed for now';
@@ -163,7 +199,8 @@ export function detectSplitMode(input, opts = {}) {
     reasonEn = 'Convergence signals are present and the subtasks are clear, so it can be split directly';
   }
 
-  return { mode, ready: mode === 'direct', reason, reasonEn, signals };
+  if (mode === 'none' && shortTask.short) { reason = shortTask.reason; reasonEn = shortTask.reasonEn; }
+  return { mode, ready: mode === 'direct', reason, reasonEn, signals, shortTask };
 }
 
 // ---- splitting -----------------------------------------------------------
@@ -272,6 +309,114 @@ function dependenciesFor(content, index, subtasksMeta) {
   return [...deps];
 }
 
+// ---- fixed scope, dedupe, overlap ----------------------------------------
+//
+// Parallel sub-sessions must own non-overlapping scope. Identical prompts
+// are never fanned out to several sessions: duplicates merge into one.
+// Same file/module scope merges too; looser topic overlap is warned about
+// in the preview so the user can confirm with eyes open.
+
+const MODULE_RE = /(?:模块|组件|module|component)\s*[:：]?\s*([A-Za-z][\w-]*|[\u4e00-\u9fff]{2,12})/gi;
+
+export function scopeOf(content, title = '') {
+  const text = `${title}\n${content || ''}`;
+  const files = [...new Set(text.match(FILE_RE) || [])];
+  const modules = [...new Set([...text.matchAll(MODULE_RE)].map(m => m[1]))];
+  const keywords = [...new Set((String(title || '').match(/[\u4e00-\u9fff]{2,6}|[A-Za-z][\w-]{2,}/g) || [])
+    .filter(w => !/子任务|完成|subtask|complete/i.test(w)))].slice(0, 8);
+  return { files, modules, keywords };
+}
+
+function normalizeForDedupe(content) {
+  return String(content || '')
+    .replace(ITEM_START_RE, '')
+    .toLowerCase()
+    .replace(/[\s，。；：、,.!?！？;:'"“”‘’()（）【】[\]{}<>《》\-—_*`#]+/g, '');
+}
+
+function tokenSet(content) {
+  const norm = normalizeForDedupe(content);
+  const tokens = new Set(norm.match(/[\u4e00-\u9fff]{2}|[a-z][a-z0-9-]{2,}/g) || []);
+  return tokens;
+}
+
+function jaccard(a, b) {
+  if (!a.size || !b.size) return 0;
+  let hit = 0;
+  for (const t of a) if (b.has(t)) hit++;
+  return hit / (a.size + b.size - hit);
+}
+
+// Merge duplicate / same-scope items; warn on remaining topic overlap.
+// Input items: [{title, content}]. Returns { items, merged, overlaps }.
+export function dedupeAndCheckOverlap(items) {
+  const merged = [];
+  const kept = [];
+  for (const item of items) {
+    const norm = normalizeForDedupe(item.content);
+    const tokens = tokenSet(item.content);
+    const scope = scopeOf(item.content, item.title);
+    const dupOf = kept.find(k => norm && (k.norm === norm || jaccard(k.tokens, tokens) >= 0.92));
+    if (dupOf) {
+      merged.push({ title: item.title, into: dupOf.item.title, kind: 'duplicate',
+        note: '与已有子任务内容相同或近乎相同，已合并，不重复派发到多个会话',
+        noteEn: 'Identical or near-identical to an existing subtask; merged instead of being sent to multiple sessions' });
+      continue;
+    }
+    const sameScope = kept.find(k =>
+      scope.files.some(f => k.scope.files.includes(f))
+      || scope.modules.some(m => k.scope.modules.includes(m)));
+    if (sameScope) {
+      sameScope.item.content += `\n\n${item.content}`;
+      sameScope.scope = scopeOf(sameScope.item.content, sameScope.item.title);
+      sameScope.norm = normalizeForDedupe(sameScope.item.content);
+      sameScope.tokens = tokenSet(sameScope.item.content);
+      merged.push({ title: item.title, into: sameScope.item.title, kind: 'same-scope',
+        note: '与已有子任务范围重叠（同一文件/模块），已合并为一个固定子会话',
+        noteEn: 'Scope overlaps an existing subtask (same file/module); merged into one fixed sub-session' });
+      continue;
+    }
+    kept.push({ item: { ...item }, norm, tokens, scope });
+  }
+  const overlaps = [];
+  for (let i = 0; i < kept.length; i++) {
+    for (let j = i + 1; j < kept.length; j++) {
+      const a = kept[i], b = kept[j];
+      const sharedKeywords = a.scope.keywords.filter(k => b.scope.keywords.includes(k));
+      const bigrams = t => new Set([...String(t).replace(/[\s，。；：、,.!?！？;:'"“”‘’()（）]+/g, '')]
+        .slice(0, -1).map((c, i, arr) => c + arr[i + 1]));
+      const sim = jaccard(bigrams(a.item.title), bigrams(b.item.title));
+      const topicOf = t => String(t).split(/[：:，,。；;]/)[0].replace(/\s+/g, '').slice(0, 4);
+      const sameTopic = topicOf(a.item.title).length >= 4 && topicOf(a.item.title) === topicOf(b.item.title);
+      if (sharedKeywords.length >= 2 || sim >= 0.35 || sameTopic) {
+        overlaps.push({ a: a.item.title, b: b.item.title, shared: sharedKeywords,
+          note: '主题范围可能重叠，确认拆分前请核对边界；并行会话范围应互不重叠',
+          noteEn: 'Topic scope may overlap; check the boundary before confirming. Parallel sessions should not overlap' });
+      }
+    }
+  }
+  return { items: kept.map(k => k.item), merged, overlaps };
+}
+
+// Is a follow-up request inside a fixed sub-session's scope? Out-of-scope
+// work goes back to the main conversation instead of widening the session.
+export function checkScope(subtask, requestText) {
+  const scope = (subtask && subtask.scope) || scopeOf(subtask && subtask.content, subtask && subtask.title);
+  const text = String(requestText || '');
+  const files = [...new Set(text.match(FILE_RE) || [])];
+  const foreignFiles = files.filter(f => scope.files.length && !scope.files.includes(f));
+  const keywords = scope.keywords || [];
+  const hits = keywords.filter(k => text.includes(k));
+  const inScope = !foreignFiles.length && (hits.length > 0 || files.some(f => scope.files.includes(f)) || !keywords.length);
+  return {
+    inScope,
+    foreignFiles,
+    matched: hits,
+    note: inScope ? '在该子会话固定职责范围内' : '超出该子会话固定职责范围，建议回主会话处理，不要扩大子会话范围',
+    noteEn: inScope ? 'Within this sub-session\'s fixed responsibility' : 'Outside this sub-session\'s fixed responsibility; handle it in the main conversation instead of widening the session',
+  };
+}
+
 const DEFAULT_SHARED_PREFIX = '背景与共同要求见主对话已确定的内容；请只完成本子任务，输出可直接汇总的结果。\nShared context is as settled in the main conversation; complete only this subtask and return a result that can be summarised directly.';
 
 export function splitPreview(input, opts = {}) {
@@ -291,27 +436,48 @@ export function splitPreview(input, opts = {}) {
     ? opts.sharedPrefix
     : (split.preamble || DEFAULT_SHARED_PREFIX);
 
-  const meta = items.map((content, i) => {
-    const file = (content.match(FILE_RE) || [])[0] || null;
+  const titled = items.map((content, i) => {
     const firstLine = content.split(/\r?\n/).find(l => l.trim()) || '';
-    const title = (split.titles && split.titles[i])
-      || cleanTitle(firstLine, `子任务 ${i + 1}`);
-    return { id: `task-${i + 1}`, title, file, content };
+    return { title: (split.titles && split.titles[i]) || cleanTitle(firstLine, `子任务 ${i + 1}`), content };
   });
+  // Duplicates and same-scope items merge: the same prompt is never sent
+  // to several sessions, and parallel scope stays non-overlapping.
+  const { items: deduped, merged, overlaps } = dedupeAndCheckOverlap(titled);
 
-  const subtasks = meta.map((m, i) => ({
-    id: m.id,
-    title: m.title,
-    titleEn: /^[\x00-\x7f…]+$/.test(m.title) ? m.title : `Subtask ${i + 1}`,
-    goal: type === 'code' && m.file
-      ? `完成 ${m.file} 相关的子任务：${m.title}`
-      : `完成子任务：${m.title}`,
-    goalEn: type === 'code' && m.file
-      ? `Complete the subtask related to ${m.file}`
-      : `Complete subtask ${i + 1}`,
-    content: m.content,
-    dependsOn: dependenciesFor(m.content, i, meta),
+  const meta = deduped.map((item, i) => ({
+    id: `task-${i + 1}`,
+    title: item.title,
+    file: (item.content.match(FILE_RE) || [])[0] || null,
+    content: item.content,
   }));
+
+  const subtasks = meta.map((m, i) => {
+    const scope = scopeOf(m.content, m.title);
+    return {
+      id: m.id,
+      title: m.title,
+      titleEn: /^[\x00-\x7f…]+$/.test(m.title) ? m.title : `Subtask ${i + 1}`,
+      goal: type === 'code' && m.file
+        ? `完成 ${m.file} 相关的子任务：${m.title}`
+        : `完成子任务：${m.title}`,
+      goalEn: type === 'code' && m.file
+        ? `Complete the subtask related to ${m.file}`
+        : `Complete subtask ${i + 1}`,
+      content: m.content,
+      dependsOn: dependenciesFor(m.content, i, meta),
+      scope,
+      // Fixed responsibility: this sub-session owns only this item for its
+      // whole lifetime; out-of-scope work returns to the main conversation.
+      responsibility: {
+        name: m.title,
+        scope: [...scope.files, ...scope.modules],
+        fixed: true,
+        status: 'pending',
+        note: '固定职责：只完成这一项的开发和完善；范围外事项回主会话',
+        noteEn: 'Fixed responsibility: develop and refine only this item; out-of-scope work returns to the main conversation',
+      },
+    };
+  });
 
   // Heuristic estimate, for reference only. Cache saving: the shared prefix
   // is sent with every subtask but can be read from cache after the first
@@ -337,7 +503,10 @@ export function splitPreview(input, opts = {}) {
     reason: detection.reason,
     reasonEn: detection.reasonEn,
     signals: detection.signals,
+    shortTask: detection.shortTask,
     subtasks,
+    merged,
+    overlaps,
     sharedPrefix,
     estimated: {
       cacheSavingPct,
@@ -358,6 +527,8 @@ export function buildSubtaskRequests(preview, opts = {}) {
     id: t.id,
     title: t.title,
     dependsOn: Array.isArray(t.dependsOn) ? [...t.dependsOn] : [],
+    responsibility: t.responsibility || null,
+    scope: t.scope || null,
     model,
     messages: [
       { role: 'system', content: sharedPrefix },
@@ -365,6 +536,7 @@ export function buildSubtaskRequests(preview, opts = {}) {
         role: 'user',
         content: [
           `子任务：${t.title}`,
+          '固定职责：本子会话只完成这一项的开发和完善，范围外事项回主会话处理，不要扩大范围，也不要凑轮数。',
           t.goal ? `目标：${t.goal}` : '',
           t.dependsOn && t.dependsOn.length ? `依赖：${t.dependsOn.join('、')}（请在其结果基础上完成）` : '',
           '',

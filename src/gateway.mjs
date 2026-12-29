@@ -22,6 +22,7 @@ import { insights, waterfall } from './insights.mjs';
 import { auditBody, redactBody, auditSummary, defaultAuditConfig, resolveAuditPolicy, providerOf, AUDIT_POLICY_PRESETS } from './audit.mjs';
 import { PROMPT_TYPES, analyzePrompt, applyOptimization } from './prompt-optimizer.mjs';
 import { detectSplitMode, splitPreview, buildSubtaskRequests, toRequestBundle, summarizeResults } from './splitter.mjs';
+import { detectOrcaSession, parseOrcaDivision, mapSubtasksToOrca, toOrcaBundle, orcaView } from './orca.mjs';
 import { getCredential, setCredential, deleteCredential, listCredentialRefs, purgeCredentials, credentialBackend } from './credentials.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -171,11 +172,14 @@ export function prefixHash(body) {
   return (p.system || p.tools) ? hash(p.system + '\n' + p.tools) : null;
 }
 export function conversationId(req, body) {
+  const orca = detectOrcaSession(req, body);
+  if (orca && orca.session) return 'orca:' + orca.workspace + ':' + orca.session;
   return req.headers['x-session-id'] || body?.prompt_cache_key || body?.metadata?.session_id ||
     crypto.createHash('sha256').update(JSON.stringify(body?.messages?.[0] || body?.input?.[0] || '')).digest('hex').slice(0, 12);
 }
 export function agentOf(req) {
   const ua = String(req.headers['user-agent'] || '').toLowerCase();
+  if (detectOrcaSession(req)) return 'orca';
   if (ua.includes('codex')) return 'codex';
   if (ua.includes('claude')) return 'claude-code';
   if (ua.includes('gemini')) return 'gemini-cli';
@@ -337,6 +341,8 @@ export function createGateway(cfg) {
       state.conversations.set(convId, conv);
     }
     conv.agent = agent; conv.archived = false;
+    const orcaSession = detectOrcaSession(req, body);
+    if (orcaSession) conv.orca = orcaSession;
     const idleMs = conv.lastAt ? Date.now() - conv.lastAt : 0;
     let prefixChanged = false;
     if (cfg.features.prefixAudit && body) {
@@ -382,8 +388,11 @@ export function createGateway(cfg) {
         if (cfg.features.splitter) {
           const input = { messages: body.messages || body.input, text: promptText };
           const mode = detectSplitMode(input);
+          const preview = mode.mode === 'none' ? null : splitPreview(input);
           state.splitLast = { at: Date.now(), conversation: convId, ...mode,
-            preview: mode.mode === 'none' ? null : redactExcerpts(splitPreview(input)) };
+            preview: preview ? redactExcerpts(preview) : null,
+            orca: preview ? mapSubtasksToOrca(preview, { workspace: conv.orca?.workspace,
+              division: parseOrcaDivision(promptText) }) : null };
         }
       }
     }
@@ -661,7 +670,7 @@ export function createGateway(cfg) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.5.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.5.1', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       mode: cfg.mode, preset: cfg.preset, privacy: cfg.privacy,
       debugUntil: cfg.privacy === 'debug' ? state.debugUntil : null,
       features: cfg.features, concurrency: cfg.concurrency, limits: cfg.limits, budget: cfg.budget,
@@ -702,6 +711,7 @@ export function createGateway(cfg) {
         pending: [...state.pendingAudits.values()].map(({ resolve, ...rest }) => rest) },
       optimizer: { apply: cfg.optimizer?.apply === true, types: PROMPT_TYPES, last: state.optimizerLast },
       splitter: { last: state.splitLast, results: state.splitResults },
+      orca: { workspaces: orcaView([...state.conversations.values()]) },
       daily: [...state.daily.values()].sort((a, b) => a.date.localeCompare(b.date)),
       keepaliveActive: [...state.keepalive.keys()],
       credentialBackend, rssMB: +(process.memoryUsage().rss / 1048576).toFixed(1),
@@ -851,8 +861,11 @@ export function createGateway(cfg) {
             const price = cfg.models[0]?.price ? { input: cfg.models[0].price.input, ratio: cfg.models[0].ratio ?? cfg.models[0].price.ratio ?? 1 } : undefined;
             const analysis = analyzePrompt(String(payload.text || ''), { type: payload.type || undefined, price });
             const splitMode = detectSplitMode({ messages: payload.messages, text: String(payload.text || '') });
-            return sendJson(res, 200, { ok: true, analysis, splitMode,
-              preview: splitMode.mode === 'none' ? null : splitPreview({ messages: payload.messages, text: String(payload.text || '') }, { type: analysis.type === 'code' ? 'code' : 'text' }) });
+            const preview = splitMode.mode === 'none' ? null
+              : splitPreview({ messages: payload.messages, text: String(payload.text || '') }, { type: analysis.type === 'code' ? 'code' : 'text' });
+            return sendJson(res, 200, { ok: true, analysis, splitMode, preview,
+              orca: preview ? mapSubtasksToOrca(preview, { workspace: payload.workspace,
+                division: parseOrcaDivision(String(payload.text || '')) }) : null });
           }
           if (url.pathname === '/__panel/api/optimize/apply-preview') {
             return sendJson(res, 200, { ok: true, ...applyOptimization(String(payload.text || '')) });
@@ -864,13 +877,20 @@ export function createGateway(cfg) {
           }
           if (url.pathname === '/__panel/api/split/preview') {
             const input = { messages: payload.messages, text: String(payload.text || '') };
-            return sendJson(res, 200, { ok: true, mode: detectSplitMode(input), preview: splitPreview(input, { type: payload.type, sharedPrefix: payload.sharedPrefix }) });
+            const preview = splitPreview(input, { type: payload.type, sharedPrefix: payload.sharedPrefix });
+            return sendJson(res, 200, { ok: true, mode: detectSplitMode(input), preview,
+              orca: mapSubtasksToOrca(preview, { workspace: payload.workspace,
+                division: parseOrcaDivision(String(payload.text || '')) }) });
           }
           if (url.pathname === '/__panel/api/split/confirm') {
             const preview = payload.preview || splitPreview({ messages: payload.messages, text: String(payload.text || '') }, { type: payload.type });
             const model = cfg.models.find(m => m.name === payload.model) || cfg.models[0];
             const requests = buildSubtaskRequests(preview, { model: model?.name });
-            if (!payload.send) return sendJson(res, 200, { ok: true, bundle: toRequestBundle(preview, { model: model?.name }), requests });
+            if (!payload.send) return sendJson(res, 200, { ok: true,
+              bundle: payload.format === 'orca'
+                ? toOrcaBundle(preview, { model: model?.name, workspace: payload.workspace,
+                    division: parseOrcaDivision(String(payload.text || '')) })
+                : toRequestBundle(preview, { model: model?.name }), requests });
             if (!model) return sendJson(res, 200, { ok: false, error: 'no model configured' });
             const results = await Promise.all(requests.map(async r => {
               try {
@@ -898,6 +918,8 @@ export function createGateway(cfg) {
               claudeCode: fs.existsSync(path.join(home, '.claude')),
               dsh: fs.existsSync(path.join(home, '.dsh')) || fs.existsSync(path.join(home, '.dsh-beta')),
               gemini: fs.existsSync(path.join(home, '.gemini')),
+              orca: fs.existsSync(path.join(home, '.orca'))
+                || fs.existsSync(path.join(home, 'AppData', 'Roaming', 'orca')),
             };
             if (payload.preset) applyPreset(cfg, payload.preset);
             let test = null;

@@ -32,7 +32,7 @@ let r = await post(port, '/v1/chat/completions', { model: 'mock', messages: [{ r
 check('proxy ok', () => assert.equal(r.status, 200));
 check('original untouched by default', () => assert.equal(lastUpstreamBody.messages[0].content, '帮我润色上面那段，处理一下'));
 let stats = await (await fetch(`http://127.0.0.1:${port}/__panel/api/stats`)).json();
-check('version 0.5.0', () => assert.equal(stats.version, '0.5.0'));
+check('version 0.5.1', () => assert.equal(stats.version, '0.5.1'));
 check('optimizer analysis in stats', () => {
   assert.equal(stats.optimizer.last.type, 'text-polish');
   assert.ok(stats.optimizer.last.score < 100);
@@ -64,7 +64,7 @@ check('applied to later request', () => assert.ok(!lastUpstreamBody.messages[0].
 await post(port, '/__panel/api/optimize/confirm-apply', { apply: false });
 
 // 5. split preview + export bundle (no send)
-const long = '背景：本地工具。\n' + Array.from({ length: 4 }, (_, i) => `${i + 1}. 任务${i + 1}：${'详细要求说明。'.repeat(120)}`).join('\n');
+const long = '背景：本地工具。\n' + ['市场分析与规模测算', '用户访谈记录整理', '候选方案成本对比', '结论建议清单汇总'].map((t, i) => `${i + 1}. ${t}：${(t + '的详细要求与验收标准。').repeat(60)}`).join('\n');
 r = await post(port, '/__panel/api/split/preview', { text: long });
 check('split preview direct', () => {
   assert.equal(r.json.mode.mode, 'direct');
