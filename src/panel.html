@@ -324,7 +324,7 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  <div id="auditOff" class="muted" style="margin-bottom:10px" data-i18n="auditOffNote">审计预检未开启：不扫描、不拦截、零开销。脱敏层是独立开关，审计关闭时密钥与个人信息仍会自动脱敏（除非单独关掉脱敏层）。需要时勾选上方开关开启。</div>
  <div id="auditBody">
  <div class="toolbar" style="margin-bottom:10px">
-  <label><span data-i18n="auditDefaultMode">默认策略处置模式</span> <select id="auditMode"><option value="remind" data-i18n="auditRemind">仅提醒</option><option value="block" data-i18n="auditBlock">拦截待确认</option><option value="redact" data-i18n="auditRedact">自动脱敏后发送</option></select></label>
+  <label><span data-i18n="auditDefaultMode">默认策略处置模式</span> <select id="auditMode"><option value="remind" data-i18n="auditRemind">仅提醒</option><option value="block" data-i18n="auditBlock">拦截待确认</option><option value="redact" data-i18n="auditRedact">自动脱敏后发送</option><option value="disconnect" data-i18n="auditDisconnect">撞审计就断开</option></select></label>
   <span id="auditCats"></span>
  </div>
  <div class="k" data-i18n="auditPolicyTitle">按厂家 / 模型策略（各厂家与模型安全策略不同，具体情况具体分析）</div>
@@ -332,7 +332,7 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  <div class="toolbar" style="margin-bottom:10px">
   <label><span data-i18n="auditPolicyModel">模型</span> <select id="auditPolicyModel"></select></label>
   <label><span data-i18n="auditPolicyPreset">策略模板</span> <select id="auditPolicyPreset"></select></label>
-  <label><span data-i18n="auditMode">处置模式</span> <select id="auditPolicyMode"><option value="" data-i18n="auditPolicyInherit">随模板/默认</option><option value="remind" data-i18n="auditRemind">仅提醒</option><option value="block" data-i18n="auditBlock">拦截待确认</option><option value="redact" data-i18n="auditRedact">自动脱敏后发送</option></select></label>
+  <label><span data-i18n="auditMode">处置模式</span> <select id="auditPolicyMode"><option value="" data-i18n="auditPolicyInherit">随模板/默认</option><option value="remind" data-i18n="auditRemind">仅提醒</option><option value="block" data-i18n="auditBlock">拦截待确认</option><option value="redact" data-i18n="auditRedact">自动脱敏后发送</option><option value="disconnect" data-i18n="auditDisconnect">撞审计就断开</option></select></label>
   <label><span data-i18n="auditMaxChars">超长阈值(字)</span> <input id="auditPolicyMaxChars" type="number" min="1000" step="1000" style="width:110px"></label>
   <button id="auditApplyModel" class="primary" data-i18n="auditApplyModel">应用到该模型</button>
   <button id="auditApplyProvider" data-i18n="auditApplyProvider">应用到该厂家</button>
@@ -342,7 +342,7 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  <div id="auditCounts" class="mini muted" style="margin-bottom:10px"></div>
  <div id="auditHits" class="muted"></div>
  </div>
- <div class="chart-note" data-i18n="auditNote">开启后发出前本地扫描疑似注入、密钥误发、个人信息、超长提示词与可能触发服务方审核的内容类型，按目标模型的生效策略（模型专属 &gt; 厂家 &gt; 默认）处置；模板只调整本地提醒/拦截/脱敏的严格程度，仅供参考，以各厂家说明为准。不联网、不上报，只保存脱敏片段。</div>
+ <div class="chart-note" data-i18n="auditNote">开启后发出前本地扫描疑似注入、密钥误发、个人信息、超长提示词与可能触发服务方审核的内容类型，按目标模型的生效策略（模型专属 &gt; 厂家 &gt; 默认）处置；模板只调整本地提醒/拦截/脱敏/断开的严格程度，仅供参考，以各厂家说明为准。不联网、不上报，只保存脱敏片段。</div>
 </div>
 
 <div class="card"><div class="k"><span data-i18n="requestsTitle">请求明细（点击行看费用明细）</span>
@@ -493,8 +493,8 @@ sug_rpmGlobal:'全局约 {rpm} RPM，已达配置上限 {limit} 的 {pct}%。可
 feat_insights:'数据洞察',feat_audit:'审计预检',
 cacheEcoTitle:'缓存经济学（仅供参考）',latencyTitle:'延迟分布 P50 / P95',errorTitle:'错误画像',
 contextHealthTitle:'上下文健康',forecastTitle:'费用预测与对话排行（仅供参考）',modelCompareTitle:'模型对比',
-auditTitle:'审计预检（本地自查，仅供参考）',auditMode:'处置模式',auditRemind:'仅提醒',auditBlock:'拦截待确认',auditRedact:'自动脱敏后发送',
-auditNote:'开启后发出前本地扫描疑似注入、密钥误发、个人信息、超长提示词与可能触发服务方审核的内容类型，按目标模型的生效策略（模型专属 > 厂家 > 默认）处置；模板只调整本地提醒/拦截/脱敏的严格程度，仅供参考，以各厂家说明为准。不联网、不上报，只保存脱敏片段。',
+auditTitle:'审计预检（本地自查，仅供参考）',auditMode:'处置模式',auditRemind:'仅提醒',auditBlock:'拦截待确认',auditRedact:'自动脱敏后发送',auditDisconnect:'撞审计就断开',
+auditNote:'开启后发出前本地扫描疑似注入、密钥误发、个人信息、超长提示词与可能触发服务方审核的内容类型，按目标模型的生效策略（模型专属 > 厂家 > 默认）处置；模板只调整本地提醒/拦截/脱敏/断开的严格程度，仅供参考，以各厂家说明为准。不联网、不上报，只保存脱敏片段。',
 auditConfirmTitle:'审计预检拦截，确认发送？',auditConfirmNote:'确认后密钥与个人信息仍会自动脱敏再发送；取消则不发出。',auditSend:'脱敏后发送',auditCancel:'不发送',
 insightsSummaryTitle:'数据摘要',
 cacheSaved:'缓存已节省',cacheDropAttr:'掉缓存归因',keepaliveVs:'保活 vs 重建',keepaliveLine:'{model} 前缀 {tokens} tok · 保活 ${perHour}/小时 · 重建 ${rebuild} · 约 {pings} 次保活抵一次重建',
@@ -505,7 +505,7 @@ ctxGrowth:'增长/请求',ctxRounds:'预计压缩轮数',ctxToolShare:'工具结
 fcToday:'今日已花 / 预计',fcWeek:'本周已花 / 预计',fcRank:'对话成本排行',
 mcModel:'模型',mcReq:'请求',mcCache:'缓存%',mcCostReq:'费用/请求',mcErr:'错误率',
 auditCat_injection:'疑似注入',auditCat_secret:'密钥误发',auditCat_pii:'个人信息',auditCat_long:'超长',auditCat_review:'审核类型',
-auditDisp_remind:'仅提醒',auditDisp_block:'拦截待确认',auditDisp_redact:'已自动脱敏',
+auditDisp_remind:'仅提醒',auditDisp_block:'拦截待确认',auditDisp_redact:'已自动脱敏',auditDisp_disconnect:'已断开',auditDisconnected:'已断开 {n}',
 auditNone:'暂无命中。',auditTotal:'累计命中 {n}',
 auditEnable:'开启审计预检（默认关闭）',auditOn:'已开启',auditOff:'未开启',
 redactionEnable:'脱敏层：密钥/个人信息自动脱敏（独立开关）',
@@ -586,8 +586,8 @@ sug_rpmGlobal:'Global rate is about {rpm} RPM, {pct}% of the configured limit {l
 feat_insights:'Insights',feat_audit:'Pre-send audit',
 cacheEcoTitle:'Cache economics (for reference only)',latencyTitle:'Latency distribution P50 / P95',errorTitle:'Error profile',
 contextHealthTitle:'Context health',forecastTitle:'Cost forecast & conversation ranking (for reference only)',modelCompareTitle:'Model comparison',
-auditTitle:'Pre-send audit (local self-check, for reference only)',auditMode:'Disposition',auditRemind:'Remind only',auditBlock:'Hold for confirmation',auditRedact:'Redact then send',
-auditNote:'When enabled, scans locally before sending for suspected injection, secret disclosure, personal information, over-long prompts and content types that may trigger provider-side review, using the target model effective policy (model-specific > provider > default). Templates only adjust how strictly this local check reminds/blocks/redacts, for reference only; see each provider documentation. No network, no reporting, only redacted excerpts are kept.',
+auditTitle:'Pre-send audit (local self-check, for reference only)',auditMode:'Disposition',auditRemind:'Remind only',auditBlock:'Hold for confirmation',auditRedact:'Redact then send',auditDisconnect:'Disconnect on hit',
+auditNote:'When enabled, scans locally before sending for suspected injection, secret disclosure, personal information, over-long prompts and content types that may trigger provider-side review, using the target model effective policy (model-specific > provider > default). Templates only adjust how strictly this local check reminds/blocks/redacts/disconnects, for reference only; see each provider documentation. No network, no reporting, only redacted excerpts are kept.',
 auditConfirmTitle:'Held by pre-send audit. Send anyway?',auditConfirmNote:'If confirmed, secrets and personal information are still redacted before sending; cancelling sends nothing.',auditSend:'Redact and send',auditCancel:'Do not send',
 insightsSummaryTitle:'Insights summary',
 cacheSaved:'Saved by cache',cacheDropAttr:'Cache-drop attribution',keepaliveVs:'Keepalive vs rebuild',keepaliveLine:'{model} prefix {tokens} tok · keepalive ${perHour}/h · rebuild ${rebuild} · about {pings} pings per rebuild',
@@ -598,7 +598,7 @@ ctxGrowth:'Growth/request',ctxRounds:'Rounds to compression',ctxToolShare:'Tool-
 fcToday:'Today spent / projected',fcWeek:'This week spent / projected',fcRank:'Conversation cost ranking',
 mcModel:'Model',mcReq:'Req',mcCache:'Cache %',mcCostReq:'Cost/req',mcErr:'Error rate',
 auditCat_injection:'Suspected injection',auditCat_secret:'Secret disclosure',auditCat_pii:'Personal information',auditCat_long:'Over-long',auditCat_review:'Review type',
-auditDisp_remind:'Remind only',auditDisp_block:'Held for confirmation',auditDisp_redact:'Auto-redacted',
+auditDisp_remind:'Remind only',auditDisp_block:'Held for confirmation',auditDisp_redact:'Auto-redacted',auditDisp_disconnect:'Disconnected',auditDisconnected:'{n} disconnected',
 auditNone:'No hits yet.',auditTotal:'{n} hits total',
 auditEnable:'Enable pre-send audit (off by default)',auditOn:'On',auditOff:'Off',
 redactionEnable:'Redaction layer: auto-redact secrets / personal information (independent switch)',
@@ -797,13 +797,13 @@ function renderInsightsAudit(){
   $('auditOff').style.display=auditOn?'none':'block';
   $('auditBody').style.display=auditOn?'block':'none';
   $('auditBadge').style.display=auditOn&&A.total?'inline-block':'none';
-  $('auditBadge').textContent=t('auditTotal',{n:A.total});
+  $('auditBadge').textContent=t('auditTotal',{n:A.total})+(A.disconnected?' · '+t('auditDisconnected',{n:A.disconnected}):'');
   if(document.activeElement!==$('auditMode'))$('auditMode').value=A.config.mode||'remind';
   $('auditCats').innerHTML=A.counts.map(({category})=>`<label><input type="checkbox" data-auditcat="${category}" ${A.config.enabledCategories?.[category]!==false?'checked':''}>${t('auditCat_'+category)}</label>`).join('');
   $('auditCats').querySelectorAll('[data-auditcat]').forEach(el=>el.onchange=()=>post('/__panel/api/config',{audit:{enabledCategories:{[el.dataset.auditcat]:el.checked}}}).then(refresh));
   // Effective policy per model with its source (model / provider / default).
   $('auditPerModel').innerHTML=(A.perModel||[]).map(m=>row(escHtml(m.model),
-    `${t('auditProvider')} ${escHtml(m.provider||'—')} · ${t('auditEffective')}: ${t('auditSrc_'+m.source)}${m.sourceName?' ('+escHtml(m.sourceName)+')':''} · ${m.preset?escHtml((A.presets||[]).find(x=>x.id===m.preset)?.[lang==='en'?'labelEn':'label']||m.preset):t('auditPresetNone')} · ${t('auditDisp_'+(m.mode==='block'?'block':m.mode==='redact'?'redact':'remind'))} · ${m.maxChars}`)).join('');
+    `${t('auditProvider')} ${escHtml(m.provider||'—')} · ${t('auditEffective')}: ${t('auditSrc_'+m.source)}${m.sourceName?' ('+escHtml(m.sourceName)+')':''} · ${m.preset?escHtml((A.presets||[]).find(x=>x.id===m.preset)?.[lang==='en'?'labelEn':'label']||m.preset):t('auditPresetNone')} · ${t('auditDisp_'+(['disconnect','block','redact'].includes(m.mode)?m.mode:Object.values(m.categories||{}).includes('disconnect')?'disconnect':'remind'))} · ${m.maxChars}`)).join('');
   const pm=$('auditPolicyModel');
   if(document.activeElement!==pm){const cur=pm.value;
    pm.innerHTML=(A.perModel||[]).map(m=>`<option value="${escHtml(m.model)}" data-provider="${escHtml(m.provider||'')}">${escHtml(m.model)}</option>`).join('');
@@ -814,14 +814,14 @@ function renderInsightsAudit(){
    if(cur)pp.value=cur;}
   const selPreset=(A.presets||[]).find(x=>x.id===pp.value);
   $('auditPresetNote').textContent=selPreset?(lang==='en'?selPreset.noteEn:selPreset.note):'';
-  $('auditCounts').innerHTML=A.counts.map(({category,count})=>row(t('auditCat_'+category),count)).join('');
-  const hitHtml=h=>`<div class="audit-hit"><span class="chip">${t('auditCat_'+h.category)}</span><span class="chip">${t('auditDisp_'+h.disposition)}</span>
+  $('auditCounts').innerHTML=A.counts.map(({category,count})=>row(t('auditCat_'+category),count)).join('')+(A.disconnected?row(t('auditDisp_disconnect'),A.disconnected):'');
+  const hitHtml=h=>`<div class="audit-hit"><span class="chip">${t('auditCat_'+h.category)}</span><span class="chip">${t('auditDisp_'+(h.outcome==='disconnected'?'disconnect':h.disposition))}</span>
    <span class="muted">${new Date(h.at).toLocaleTimeString(lang==='zh'?'zh-CN':'en-US')} · ${escHtml(h.location)} · ${escHtml(h.type)}</span>
    <div class="ex">${escHtml(h.excerpt)}</div><div>${escHtml(lang==='en'?(h.suggestionEn||h.suggestion):h.suggestion)}</div></div>`;
   $('auditHits').innerHTML=A.recent.length?A.recent.slice(0,10).map(hitHtml).join(''):t('auditNone');
   $('ringAudit').innerHTML=auditOn?row(t('ringAuditHits'),A.total)
    +A.counts.filter(x=>x.count).map(({category,count})=>row(t('auditCat_'+category),count)).join('')
-   +(A.total?'':row('',t('auditNone')))
+   +(A.disconnected?row(t('auditDisp_disconnect'),A.disconnected):'')+(A.total?'':row('',t('auditNone')))
    :row(t('auditTitle'),t('auditOff'))+row(t('redactionEnable'),A.redaction?.enabled!==false?t('auditOn'):t('auditOff'));
   const pending=A.pending?.[0];
   if(pending&&auditConfirmId!==pending.id){auditConfirmId=pending.id;

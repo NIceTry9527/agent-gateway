@@ -1,7 +1,8 @@
 // Pre-send audit: local-only scan before a request leaves the machine.
 // Purpose: self-check to avoid accidental sensitive-data disclosure and
 // accidental triggers of provider-side review. It only reminds, blocks for
-// confirmation, or redacts secrets/personal data (reusing the redaction
+// confirmation, disconnects immediately, or redacts secrets/personal data
+// (reusing the redaction
 // layer). It never rewrites content to evade provider review, never phones
 // home, and stores only redacted excerpts.
 import { redact, redactSensitive, SENSITIVE_PATTERNS } from './redact.mjs';
@@ -9,7 +10,7 @@ import { redact, redactSensitive, SENSITIVE_PATTERNS } from './redact.mjs';
 export const AUDIT_CATEGORIES = ['injection', 'secret', 'pii', 'long', 'review'];
 export const defaultAuditConfig = {
   enabled: false, // OFF by default: no scanning, no blocking, no overhead until manually enabled
-  mode: 'remind', // remind | block | redact — global disposition
+  mode: 'remind', // remind | block | redact | disconnect — global disposition (disconnect: hit = immediate disconnect, nothing sent upstream)
   maxChars: 200000, // over-long prompt threshold (characters)
   categories: { // per-category disposition; secret/pii redact by default
     injection: 'remind', secret: 'redact', pii: 'redact', long: 'remind', review: 'remind',
@@ -233,9 +234,14 @@ export function auditBody(body, auditCfg = {}) {
   const cfg = { ...defaultAuditConfig, ...auditCfg,
     categories: { ...defaultAuditConfig.categories, ...(auditCfg.categories || {}) },
     enabledCategories: { ...defaultAuditConfig.enabledCategories, ...(auditCfg.enabledCategories || {}) } };
-  const disposition = cat => cfg.mode === 'block' ? 'block'
+  // Priority: disconnect > block > redact > remind. A disconnect set
+  // globally or per category wins over every other disposition, so a hit
+  // on an enabled category disconnects immediately (nothing is sent
+  // upstream, no confirmation wait, no redact-then-send).
+  const disposition = cat => (cfg.mode === 'disconnect' || cfg.categories[cat] === 'disconnect') ? 'disconnect'
+    : cfg.mode === 'block' ? 'block'
     : cfg.mode === 'redact' && (cat === 'secret' || cat === 'pii') ? 'redact'
-    : (cfg.categories[cat] || 'remind');
+    : (['block', 'redact'].includes(cfg.categories[cat]) ? cfg.categories[cat] : 'remind');
   const hits = [];
   const add = (category, type, location, text, index) => {
     if (!cfg.enabledCategories[category]) return;
@@ -277,7 +283,8 @@ export function auditBody(body, auditCfg = {}) {
       excerpt: `${totalChars} chars`, disposition: disposition('long'),
       suggestion: SUGGESTIONS.long[0], suggestionEn: SUGGESTIONS.long[1] });
   }
-  const action = hits.some(h => h.disposition === 'block') ? 'block'
+  const action = hits.some(h => h.disposition === 'disconnect') ? 'disconnect'
+    : hits.some(h => h.disposition === 'block') ? 'block'
     : hits.some(h => h.disposition === 'redact') ? 'redact'
     : hits.length ? 'remind' : 'allow';
   return { hits, action, totalChars,
@@ -320,5 +327,7 @@ export function redactBody(body, { secret = true, pii = true } = {}) {
 export function auditSummary(hits = []) {
   // Array form: an object key named e.g. "secret" would be masked by redact().
   const counts = AUDIT_CATEGORIES.map(category => ({ category, count: hits.filter(h => h.category === category).length }));
-  return { total: hits.length, counts, recent: hits.slice(-50).reverse() };
+  return { total: hits.length, counts,
+    disconnected: hits.filter(h => h.outcome === 'disconnected' || h.disposition === 'disconnect').length,
+    recent: hits.slice(-50).reverse() };
 }

@@ -209,7 +209,7 @@ function upstreamRequest(model, reqPath, headers, bodyBuf, ttftTimeoutMs) {
 }
 const readBody = async req => { const c = []; for await (const x of req) c.push(x); return Buffer.concat(c); };
 const sendJson = (res, status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
-const gatewayError = (res, status, msg) => sendJson(res, status, { error: { message: 'agent-gateway: ' + redact(msg), type: 'gateway_error' } });
+const gatewayError = (res, status, msg, extra = {}) => sendJson(res, status, { error: { message: 'agent-gateway: ' + redact(msg), type: 'gateway_error', ...extra } });
 
 export function createGateway(cfg) {
   const state = createState();
@@ -326,7 +326,8 @@ export function createGateway(cfg) {
     const targetModel = cfg.models.find(m => m.name === body?.model || m.upstreamModel === body?.model) || candidates[0];
 
     // Pre-send audit (local self-check, OFF by default): only when manually
-    // enabled does it scan; remind / block-for-confirm / redact per policy.
+    // enabled does it scan; remind / block-for-confirm / redact / disconnect
+    // per policy (disconnect only when the user manually selects it).
     let auditResult = null, bodyRedacted = false;
     if (cfg.audit?.enabled === true && body) {
       const policy = resolveAuditPolicy(cfg.audit, targetModel);
@@ -335,12 +336,30 @@ export function createGateway(cfg) {
         provider: policy.provider, model: targetModel.name };
       if (auditResult.hits.length) {
         const at = Date.now();
+        // A disconnect outcome is stamped on every hit of this request so
+        // the panel list shows the whole request as disconnected.
+        const outcome = auditResult.action === 'disconnect' ? { outcome: 'disconnected' } : {};
         for (const h of auditResult.hits) state.auditHits.push({ at, conversation: convId, agent,
-          model: targetModel.name, provider: policy.provider, policySource: policy.source, preset: policy.preset, ...h });
+          model: targetModel.name, provider: policy.provider, policySource: policy.source, preset: policy.preset, ...h, ...outcome });
         cap(state.auditHits, 500);
         notify(state, cfg, 'audit-hit', { conversation: convId, count: auditResult.hits.length,
           categories: [...new Set(auditResult.hits.map(h => h.category))], action: auditResult.action,
           model: targetModel.name, policySource: policy.source });
+      }
+      if (auditResult.action === 'disconnect') {
+        // Immediate disconnect: nothing is sent upstream, no confirmation
+        // wait, and the redaction layer does not redact-then-send.
+        const categories = [...new Set(auditResult.hits.map(h => h.category))];
+        const types = [...new Set(auditResult.hits.map(h => h.type))];
+        notify(state, cfg, 'audit-disconnected', { conversation: convId, categories, types,
+          model: targetModel.name, policySource: policy.source });
+        return gatewayError(res, 403,
+          'pre-send audit: disconnected on hit (' + categories.join(', ') + '); nothing was sent upstream. ' +
+          'Review the audit section in the panel, or change the disposition if this is not intended.',
+          { code: 'audit_disconnected', categories, types,
+            policySource: policy.source, sourceKey: policy.sourceKey, preset: policy.preset,
+            provider: policy.provider, model: targetModel.name,
+            messageZh: '审计预检命中（' + categories.join('、') + '），已按所选处置断开，未发送到上游。可在面板审计区查看，或调整处置档。' });
       }
       if (auditResult.action === 'block') {
         const id = 'au_' + Math.random().toString(36).slice(2, 10);
