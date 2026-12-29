@@ -22,71 +22,226 @@ dialog{border:1px solid var(--border);border-radius:14px;background:var(--card);
 #palette{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35)}#palette .box{max-width:480px;margin:12vh auto;background:var(--card);border-radius:14px;padding:14px}
 #palette input{width:100%}#palette div.cmd{padding:8px;cursor:pointer;border-radius:8px}#palette div.cmd:hover{background:var(--bg)}
 .legend span{cursor:pointer;margin-right:10px}.legend span.off{opacity:.35}
+.langbar{float:right;display:inline-flex;gap:0;border:2px solid var(--accent);border-radius:10px;overflow:hidden}
+.langbar button{border:0;border-radius:0;padding:6px 16px;font-weight:650}
+.langbar button.on{background:var(--accent);color:#fff}
 @media(max-width:640px){body{padding:10px}.card .v{font-size:19px}}
 </style></head><body>
-<h1>agent-gateway</h1> <span id="bell" title="异常通知">🔔</span><span id="unread" class="badge" style="display:none"></span>
-<span class="muted">Ctrl+K 命令面板</span>
-<div class="sub" id="sub">加载中…</div>
-<div id="debugbar">⚠ 调试隐私模式已开启：完整请求/响应正在记录，将自动切回严格模式。</div>
+<span class="langbar" role="group" aria-label="Language / 语言"><button id="langZh" type="button">中文</button><button id="langEn" type="button">English</button></span>
+<h1>agent-gateway</h1> <span id="bell" data-i18n-title="notifications" title="异常通知">🔔</span><span id="unread" class="badge" style="display:none"></span>
+<span class="muted" data-i18n="paletteHint">Ctrl+K 命令面板</span>
+<div class="sub" id="sub" data-i18n="loading">加载中…</div>
+<div id="debugbar" data-i18n="debugBar">⚠ 调试隐私模式已开启：完整请求/响应正在记录，将自动切回严格模式。</div>
 <div class="grid" id="kpis"></div>
 
-<div class="card"><div class="k">预设档位 / 模式 / 时间范围</div>
- <button data-preset="saver">省钱</button> <button data-preset="balanced">均衡</button> <button data-preset="speed">极速</button>
- <span id="presetName" class="muted"></span>　
- <label>模式 <select id="mode"><option value="manual">手动确认切换</option><option value="auto">自动切换</option></select></label>
- <label>隐私 <select id="privacy"><option value="strict">严格</option><option value="standard">标准</option><option value="debug">调试</option></select></label>
- <label>范围 <select id="range"><option value="session">本次会话</option><option value="today">今日</option><option value="7d">近7天</option><option value="30d">近30天</option></select></label>
- <button id="diagnose">一键诊断</button> <button id="wizardBtn">首次启动向导</button> <span id="diagOut" class="muted"></span>
+<div class="card"><div class="k" data-i18n="presetModeRange">预设档位 / 模式 / 时间范围</div>
+ <button data-preset="saver" data-i18n="presetSaver">省钱</button> <button data-preset="balanced" data-i18n="presetBalanced">均衡</button> <button data-preset="speed" data-i18n="presetSpeed">极速</button>
+ <span id="presetName" class="muted"></span>
+ <label><span data-i18n="mode">模式</span> <select id="mode"><option value="manual" data-i18n="modeManual">手动确认切换</option><option value="auto" data-i18n="modeAuto">自动切换</option></select></label>
+ <label><span data-i18n="privacy">隐私</span> <select id="privacy"><option value="strict" data-i18n="privacyStrict">严格</option><option value="standard" data-i18n="privacyStandard">标准</option><option value="debug" data-i18n="privacyDebug">调试</option></select></label>
+ <label><span data-i18n="range">范围</span> <select id="range"><option value="session" data-i18n="rangeSession">本次会话</option><option value="today" data-i18n="rangeToday">今日</option><option value="7d" data-i18n="range7d">近7天</option><option value="30d" data-i18n="range30d">近30天</option></select></label>
+ <button id="diagnose" data-i18n="diagnose">一键诊断</button> <button id="wizardBtn" data-i18n="wizard">首次启动向导</button> <span id="diagOut" class="muted"></span>
 </div>
 
 <div class="wide">
- <div class="card"><div class="k">Token 构成</div><canvas id="pieTokens"></canvas><div id="pieTokensLegend" class="legend muted"></div></div>
- <div class="card"><div class="k">费用按模型</div><canvas id="pieCost"></canvas><div id="pieCostLegend" class="legend muted"></div></div>
- <div class="card"><div class="k">上下文构成</div><canvas id="pieCtx"></canvas><div id="pieCtxLegend" class="legend muted"></div></div>
- <div class="card"><div class="k">请求按 Agent</div><canvas id="pieAgent"></canvas><div id="pieAgentLegend" class="legend muted"></div></div>
- <div class="card"><div class="k">缓存% / TTFT / 上下文% / 费用累计</div><canvas id="line"></canvas><div class="muted" id="lineLegend"></div></div>
- <div class="card"><div class="k">每日 Token 与费用 / 每模型请求次数</div><canvas id="bars"></canvas><div class="muted" id="barsLegend"></div></div>
+ <div class="card"><div class="k" data-i18n="chartTokens">Token 构成</div><canvas id="pieTokens"></canvas><div id="pieTokensLegend" class="legend muted"></div></div>
+ <div class="card"><div class="k" data-i18n="chartCostByModel">费用按模型</div><canvas id="pieCost"></canvas><div id="pieCostLegend" class="legend muted"></div></div>
+ <div class="card"><div class="k" data-i18n="chartContext">上下文构成</div><canvas id="pieCtx"></canvas><div id="pieCtxLegend" class="legend muted"></div></div>
+ <div class="card"><div class="k" data-i18n="chartByAgent">请求按 Agent</div><canvas id="pieAgent"></canvas><div id="pieAgentLegend" class="legend muted"></div></div>
+ <div class="card"><div class="k" data-i18n="chartLines">缓存% / TTFT / 上下文% / 费用累计</div><canvas id="line"></canvas><div class="muted" id="lineLegend"></div></div>
+ <div class="card"><div class="k" data-i18n="chartBars">每日 Token 与费用 / 每模型请求次数</div><canvas id="bars"></canvas><div class="muted" id="barsLegend"></div></div>
 </div>
 
 <div class="wide" style="margin-top:12px">
- <div class="card"><div class="k">对话（点选切换）</div><div id="convs"></div></div>
- <div class="card"><div class="k">模型队列（拖拽排序）</div><div id="models"></div></div>
- <div class="card"><div class="k">功能开关（即时生效）</div><div id="features"></div>
+ <div class="card"><div class="k" data-i18n="conversations">对话（点选切换）</div><div id="convs"></div></div>
+ <div class="card"><div class="k" data-i18n="modelQueue">模型队列（拖拽排序）</div><div id="models"></div></div>
+ <div class="card"><div class="k" data-i18n="features">功能开关（即时生效）</div><div id="features"></div>
   <div style="margin-top:8px">
-   <label>全局并发 <input id="concGlobal" type="number" min="1" style="width:64px"></label>
-   <label>输出上限 <input id="maxOut" type="number" min="0" style="width:84px"></label>
-   <label>日预算$ <input id="dailyBudget" type="number" min="0" step="0.1" style="width:76px"></label>
-   <button id="savePolicy">保存策略</button>
+   <label><span data-i18n="concGlobal">全局并发</span> <input id="concGlobal" type="number" min="1" style="width:64px"></label>
+   <label><span data-i18n="maxOutput">输出上限</span> <input id="maxOut" type="number" min="0" style="width:84px"></label>
+   <label><span data-i18n="dailyBudget">日预算$</span> <input id="dailyBudget" type="number" min="0" step="0.1" style="width:76px"></label>
+   <button id="savePolicy" data-i18n="savePolicy">保存策略</button>
   </div>
   <div class="muted" id="keepaliveInfo"></div>
  </div>
 </div>
 
-<div class="card"><div class="k">请求明细
- <select id="reqFilter"><option value="">全部</option><option value="cache-drop">掉缓存</option><option value="switched">换模型</option><option value="compressed">压缩</option><option value="failed">失败</option></select>
- <button id="exportReqs">导出（脱敏）</button></div>
+<div class="wide" style="margin-top:12px">
+ <div class="card"><div class="k" data-i18n="billingTitle">费用对账（仅供参考）</div><div id="billingSummary" class="muted" data-i18n="noData">暂无数据</div>
+  <canvas id="diffLine"></canvas><div class="muted" data-i18n="diffTrend">差额走势（上游扣费 − 理论费用）· 实际计费规则以服务方说明为准</div></div>
+ <div class="card"><div class="k" data-i18n="quotaTitle">额度与耗尽预测（仅供参考）</div><div id="quotas" class="muted" data-i18n="quotaUnconfigured">未配置额度（模型配置 quota.total 或 quota.balance）</div>
+  <div id="rpmInfo" style="margin-top:8px"></div></div>
+ <div class="card"><div class="k" data-i18n="suggestionsTitle">用量建议</div><div id="suggestions" class="muted" data-i18n="noSuggestions">暂无建议</div></div>
+</div>
+
+<div class="card"><div class="k"><span data-i18n="requestsTitle">请求明细（点击行看费用明细）</span>
+ <select id="reqFilter"><option value="" data-i18n="filterAll">全部</option><option value="cache-drop" data-i18n="filterCacheDrop">掉缓存</option><option value="switched" data-i18n="filterSwitched">换模型</option><option value="compressed" data-i18n="filterCompressed">压缩</option><option value="failed" data-i18n="filterFailed">失败</option></select>
+ <button id="exportReqs" data-i18n="exportRedacted">导出（脱敏）</button></div>
  <div style="overflow:auto"><table id="reqs"></table></div></div>
 
-<div class="card"><div class="k">配置 / 隐私 / 清理</div>
- <button id="exportCfg">导出配置（不含密钥）</button>
- <label>导入 <input id="importCfg" type="file" accept=".json"></label>
- <button id="purge">一键清理 purge</button> <span id="cfgOut" class="muted"></span>
+<div class="card"><div class="k" data-i18n="configPrivacyCleanup">配置 / 隐私 / 清理</div>
+ <button id="exportCfg" data-i18n="exportConfig">导出配置（不含密钥）</button>
+ <label><span data-i18n="import">导入</span> <input id="importCfg" type="file" accept=".json"></label>
+ <button id="purge" data-i18n="purge">一键清理 purge</button> <span id="cfgOut" class="muted"></span>
  <div id="privacyCats" style="margin-top:8px"></div>
 </div>
 
-<div class="card"><div class="k">事件 / 异常通知</div><div id="events" class="muted"></div></div>
-<div class="card"><div class="k">关于 · 特别感谢 / Special Thanks</div>
-<div class="muted">本版本未借用第三方代码（零运行时依赖，图表为手写 Canvas）。后续借用开源项目时将在此逐个列出项目、作者、许可证、借用内容与仓库完整网址。</div></div>
+<div class="card"><div class="k" data-i18n="eventsTitle">事件 / 异常通知</div><div id="events" class="muted"></div></div>
+<div class="card"><div class="k" data-i18n="thanksTitle">关于 · 特别感谢 / Special Thanks</div>
+<div class="muted" data-i18n="thanksBody">本版本未借用第三方代码（零运行时依赖，图表为手写 Canvas）。后续借用开源项目时将在此逐个列出项目、作者、许可证、借用内容与仓库完整网址。</div></div>
 
-<dialog id="confirmDlg"><h3>确认切换模型？</h3><p id="confirmText"></p>
-<button id="confirmYes">切换</button> <button id="confirmNo">不切换</button></dialog>
-<dialog id="wizardDlg"><h3>首次启动向导</h3><div id="wizardBody" class="muted">探测中…</div>
-<p><button data-wpreset="saver">省钱</button> <button data-wpreset="balanced">均衡</button> <button data-wpreset="speed">极速</button>
-<button id="wizardTest">发测试请求验证</button> <button onclick="document.getElementById('wizardDlg').close()">跳过/完成</button></p></dialog>
-<div id="palette"><div class="box"><input id="paletteInput" placeholder="搜索功能…"><div id="paletteList"></div></div></div>
+<dialog id="billDlg"><h3 data-i18n="billTitle">费用明细</h3><div id="billBody"></div>
+<p class="muted" data-i18n="billNote">理论费用按配置单价与倍率计算，仅供参考；实际计费规则以服务方说明为准。</p>
+<button onclick="document.getElementById('billDlg').close()" data-i18n="close">关闭</button></dialog>
+<dialog id="confirmDlg"><h3 data-i18n="confirmSwitchTitle">确认切换模型？</h3><p id="confirmText"></p>
+<button id="confirmYes" data-i18n="switch">切换</button> <button id="confirmNo" data-i18n="dontSwitch">不切换</button></dialog>
+<dialog id="wizardDlg"><h3 data-i18n="wizard">首次启动向导</h3><div id="wizardBody" class="muted" data-i18n="probing">探测中…</div>
+<p><button data-wpreset="saver" data-i18n="presetSaver">省钱</button> <button data-wpreset="balanced" data-i18n="presetBalanced">均衡</button> <button data-wpreset="speed" data-i18n="presetSpeed">极速</button>
+<button id="wizardTest" data-i18n="wizardTest">发测试请求验证</button> <button onclick="document.getElementById('wizardDlg').close()" data-i18n="wizardDone">跳过/完成</button></p></dialog>
+<div id="palette"><div class="box"><input id="paletteInput" data-i18n-ph="paletteSearch" placeholder="搜索功能…"><div id="paletteList"></div></div></div>
 
 <script>
+const I18N={
+zh:{notifications:'异常通知',paletteHint:'Ctrl+K 命令面板',loading:'加载中…',
+debugBar:'⚠ 调试隐私模式已开启：完整请求/响应正在记录，将自动切回严格模式。',
+presetModeRange:'预设档位 / 模式 / 时间范围',presetSaver:'省钱',presetBalanced:'均衡',presetSpeed:'极速',
+mode:'模式',modeManual:'手动确认切换',modeAuto:'自动切换',privacy:'隐私',privacyStrict:'严格',privacyStandard:'标准',privacyDebug:'调试',
+range:'范围',rangeSession:'本次会话',rangeToday:'今日',range7d:'近7天',range30d:'近30天',
+diagnose:'一键诊断',wizard:'首次启动向导',
+chartTokens:'Token 构成',chartCostByModel:'费用按模型',chartContext:'上下文构成',chartByAgent:'请求按 Agent',
+chartLines:'缓存% / TTFT / 上下文% / 费用累计',chartBars:'每日 Token 与费用 / 每模型请求次数',
+conversations:'对话（点选切换）',modelQueue:'模型队列（拖拽排序）',features:'功能开关（即时生效）',
+concGlobal:'全局并发',maxOutput:'输出上限',dailyBudget:'日预算$',savePolicy:'保存策略',
+billingTitle:'费用对账（仅供参考）',noData:'暂无数据',
+diffTrend:'差额走势（上游扣费 − 理论费用）· 实际计费规则以服务方说明为准',
+quotaTitle:'额度与耗尽预测（仅供参考）',quotaUnconfigured:'未配置额度（模型配置 quota.total 或 quota.balance）',
+suggestionsTitle:'用量建议',noSuggestions:'暂无建议',
+requestsTitle:'请求明细（点击行看费用明细）',filterAll:'全部',filterCacheDrop:'掉缓存',filterSwitched:'换模型',filterCompressed:'压缩',filterFailed:'失败',
+exportRedacted:'导出（脱敏）',configPrivacyCleanup:'配置 / 隐私 / 清理',exportConfig:'导出配置（不含密钥）',import:'导入',purge:'一键清理 purge',
+eventsTitle:'事件 / 异常通知',thanksTitle:'关于 · 特别感谢 / Special Thanks',
+thanksBody:'本版本未借用第三方代码（零运行时依赖，图表为手写 Canvas）。后续借用开源项目时将在此逐个列出项目、作者、许可证、借用内容与仓库完整网址。',
+billTitle:'费用明细',billNote:'理论费用按配置单价与倍率计算，仅供参考；实际计费规则以服务方说明为准。',close:'关闭',
+confirmSwitchTitle:'确认切换模型？',switch:'切换',dontSwitch:'不切换',probing:'探测中…',wizardTest:'发测试请求验证',wizardDone:'跳过/完成',
+paletteSearch:'搜索功能…',
+subLine:'v{version} · 运行 {sec}s · 并发 {running} · 排队 {queued} · 内存 {rss}MB · {backend}',
+currentPreset:'当前: {name}',presetCustom:'自定义',
+kpiModel:'当前模型',kpiCache:'缓存命中',kpiContext:'上下文占用',kpiTodayCost:'今日费用',kpiTtft:'首字 TTFT',kpiTps:'出字速度',kpiAnomalies:'近1小时异常',
+tokUncached:'未缓存输入',tokCached:'缓存命中',tokOutput:'输出',tokReasoning:'推理',
+ctxConversation:'对话',ctxToolResults:'工具结果',ctxSystem:'系统',ctxTools:'工具定义',ctxSkills:'Skills',
+lineCache:'缓存%',lineContext:'上下文%',lineCumCost:'费用累计',
+lineLegend:'蓝 缓存% · 绿 TTFT · 黄 上下文% · 红 费用累计（压缩/换模型见事件）',
+barTimes:'{name} 次',
+convLine:'{agent} · {id} {model} · {requests} 请求 · ${cost} · 缓存 {cache}%',
+noConversations:'暂无对话',
+modelFailures:'失败 {n}',circuit:'熔断 {sec}s',enabled:'启用',switchTo:'手动切到此',noModels:'未配置模型',
+keepaliveActive:'缓存保活中（正在花钱）: {names}',
+privacyCategories:'敏感类别: ',cat_body:'对话正文',cat_links:'链接',cat_headers:'请求头',cat_paths:'个人路径',cat_costs:'费用',
+feat_failover:'自动换模型',feat_concurrency:'并发控制',feat_metrics:'指标',feat_panel:'面板',feat_prefixAudit:'前缀审计',
+feat_outputLimit:'输出长度控制',feat_compression:'分级压缩',feat_toolTrim:'工具结果裁剪',feat_dynamicPostpone:'动态内容后置',
+feat_toolSort:'工具排序',feat_cacheAffinity:'缓存亲和键',feat_keepalive:'缓存保活',feat_budget:'预算闸门',
+feat_notifications:'异常通知',feat_charts:'图表',feat_statusline:'状态栏',feat_billing:'费用对账',feat_suggestions:'用量建议',feat_quota:'额度与预测',
+reqModel:'模型',reqStatus:'状态',reqCache:'缓存%',reqContext:'上下文%',reqCost:'费用',reqFlags:'标记',
+billingSamples:'样本 {samples} · 理论 ${theoretical} · 上游扣费 ${actual} · 差额 ${diff}（{pct}%）',
+billingDiffNote:'差额仅为两组数据之差，仅供参考，可结合下方建议优化使用方式。',
+billingNoActual:'尚无上游扣费数据：在请求明细中录入实际扣费，或上游响应带 cost 字段时自动对账。理论费用已按单价×倍率逐请求记录。',
+diffLabel:'差额',
+quotaRemaining:'剩余 ${remaining}',quotaTotal:' / 总额 ${total}（已用 {pct}%）',
+forecastInsufficient:'耗尽预测：样本不足',
+forecastLine:'按近1h/24h/7d加权约 ${rate}/天，预计 {date} 用完（约 {days} 天），仅供参考',
+rpmTitle:'RPM / TPM（近60秒）',rpmGlobal:'全局 {rpm} RPM · {tpm} TPM',rpmLimit:' / 上限 {limit}',nearLimit:'接近上限',
+suggestionsNone:'暂无建议，当前使用方式较均衡。',
+billInputCost:'输入费用',billOutputCost:'输出费用',billCachedCost:'缓存读取费用',
+billInputPrice:'输入单价',billOutputPrice:'输出单价',billCachedPrice:'缓存读取单价',
+billTier:'服务档位',billRatio:'倍率',billOriginal:'原始',billTheoretical:'理论费用',
+billActual:'上游扣费',billDiff:'差额',billNone:'该请求无费用明细（未配置单价或对账功能关闭）',
+noEvents:'无',
+confirmText:'{from} 失败（{trigger}），切到 {to}？{note}',
+wizardDetected:'探测到: {names}',wizardNone:'未探测到已知 Agent',wizardNoModel:'未配置模型，无法测试',
+importDiff:'导入差异:\n{paths}\n确认应用？',purgeConfirm:'清除全部本地缓存、日志、调试记录和凭据引用？',purged:'已清理: {report}',
+cmdDiagnose:'一键诊断',cmdWizard:'首次启动向导',cmdPresetSaver:'省钱预设',cmdPresetBalanced:'均衡预设',cmdPresetSpeed:'极速预设',
+cmdExportConfig:'导出配置',cmdExportRequests:'导出请求明细',cmdPurge:'一键清理 purge',cmdRefresh:'刷新',
+sug_cache:'缓存命中率约 {pct}%，偏低。可尝试：同一会话多轮对话、保持系统提示词与工具定义不变、避免频繁切换模型，前缀稳定有助于命中缓存、降低输入费用。',
+sug_output:'输出 Token 占比约 {pct}%。输出单价通常高于输入，可尝试限制输出长度、降低推理等级，或要求模型简洁回答。',
+sug_reasoning:'推理 Token 占输出约 {pct}%。简单任务可降低推理等级，复杂任务再调高。',
+sug_ttft:'平均首字延迟约 {ms}ms。可尝试缩短上下文、开启分级压缩，或把简单请求切到响应更快的模型。',
+sug_modelChoice:'费用主要来自 {model}（输入单价 ${price}/1M，约为 {cheap} 的 {multiple} 倍）。简单任务可考虑切到 {cheap}，复杂任务保留 {model}。',
+sug_rpmModel:'{model} 当前约 {rpm} RPM，已达配置上限 {limit} 的 {pct}%。可错峰发送、降低并发，或调高上限配置。',
+sug_rpmGlobal:'全局约 {rpm} RPM，已达配置上限 {limit} 的 {pct}%。可错峰发送或降低并发。'},
+en:{notifications:'Notifications',paletteHint:'Ctrl+K command palette',loading:'Loading…',
+debugBar:'⚠ Debug privacy mode is on: full requests/responses are being recorded; it will switch back to strict automatically.',
+presetModeRange:'Preset / Mode / Time range',presetSaver:'Saver',presetBalanced:'Balanced',presetSpeed:'Speed',
+mode:'Mode',modeManual:'Confirm switch manually',modeAuto:'Switch automatically',privacy:'Privacy',privacyStrict:'Strict',privacyStandard:'Standard',privacyDebug:'Debug',
+range:'Range',rangeSession:'This session',rangeToday:'Today',range7d:'Last 7 days',range30d:'Last 30 days',
+diagnose:'Diagnose',wizard:'Setup wizard',
+chartTokens:'Token mix',chartCostByModel:'Cost by model',chartContext:'Context mix',chartByAgent:'Requests by agent',
+chartLines:'Cache % / TTFT / Context % / Cumulative cost',chartBars:'Daily tokens & cost / Requests per model',
+conversations:'Conversations (click to switch)',modelQueue:'Model queue (drag to reorder)',features:'Features (apply immediately)',
+concGlobal:'Global concurrency',maxOutput:'Output cap',dailyBudget:'Daily budget $',savePolicy:'Save policy',
+billingTitle:'Billing reconciliation (for reference only)',noData:'No data yet',
+diffTrend:'Difference trend (upstream charge − theoretical cost) · Actual billing rules are as stated by the provider',
+quotaTitle:'Quota & exhaustion forecast (for reference only)',quotaUnconfigured:'No quota configured (set quota.total or quota.balance per model)',
+suggestionsTitle:'Usage suggestions',noSuggestions:'No suggestions',
+requestsTitle:'Requests (click a row for cost detail)',filterAll:'All',filterCacheDrop:'Cache drop',filterSwitched:'Switched',filterCompressed:'Compressed',filterFailed:'Failed',
+exportRedacted:'Export (redacted)',configPrivacyCleanup:'Config / Privacy / Cleanup',exportConfig:'Export config (no keys)',import:'Import',purge:'Purge local data',
+eventsTitle:'Events / Notifications',thanksTitle:'About · Special Thanks',
+thanksBody:'This version uses no third-party code (zero runtime dependencies, hand-written Canvas charts). If open-source code is adopted later, each project, author, license, borrowed part and full repository URL will be listed here.',
+billTitle:'Cost detail',billNote:'Theoretical cost is calculated from configured unit prices and ratio, for reference only; actual billing rules are as stated by the provider.',close:'Close',
+confirmSwitchTitle:'Switch model?',switch:'Switch',dontSwitch:'Keep current',probing:'Probing…',wizardTest:'Send test request',wizardDone:'Skip / Done',
+paletteSearch:'Search features…',
+subLine:'v{version} · up {sec}s · running {running} · queued {queued} · memory {rss}MB · {backend}',
+currentPreset:'Current: {name}',presetCustom:'custom',
+kpiModel:'Current model',kpiCache:'Cache hit',kpiContext:'Context used',kpiTodayCost:'Cost today',kpiTtft:'TTFT',kpiTps:'Output speed',kpiAnomalies:'Anomalies (1h)',
+tokUncached:'Uncached input',tokCached:'Cache hit',tokOutput:'Output',tokReasoning:'Reasoning',
+ctxConversation:'Conversation',ctxToolResults:'Tool results',ctxSystem:'System',ctxTools:'Tool definitions',ctxSkills:'Skills',
+lineCache:'Cache %',lineContext:'Context %',lineCumCost:'Cumulative cost',
+lineLegend:'Blue cache % · Green TTFT · Yellow context % · Red cumulative cost (see events for compression/switches)',
+barTimes:'{name} req',
+convLine:'{agent} · {id} {model} · {requests} requests · ${cost} · cache {cache}%',
+noConversations:'No conversations yet',
+modelFailures:'failures {n}',circuit:'circuit {sec}s',enabled:'Enabled',switchTo:'Switch to this',noModels:'No models configured',
+keepaliveActive:'Cache keepalive active (spending): {names}',
+privacyCategories:'Sensitive categories: ',cat_body:'Conversation body',cat_links:'Links',cat_headers:'Headers',cat_paths:'Local paths',cat_costs:'Costs',
+feat_failover:'Model failover',feat_concurrency:'Concurrency',feat_metrics:'Metrics',feat_panel:'Panel',feat_prefixAudit:'Prefix audit',
+feat_outputLimit:'Output cap',feat_compression:'Tiered compression',feat_toolTrim:'Tool result trim',feat_dynamicPostpone:'Dynamic content last',
+feat_toolSort:'Tool sorting',feat_cacheAffinity:'Cache affinity key',feat_keepalive:'Cache keepalive',feat_budget:'Budget gate',
+feat_notifications:'Notifications',feat_charts:'Charts',feat_statusline:'Status line',feat_billing:'Billing reconciliation',feat_suggestions:'Usage suggestions',feat_quota:'Quota & forecast',
+reqModel:'Model',reqStatus:'Status',reqCache:'Cache %',reqContext:'Context %',reqCost:'Cost',reqFlags:'Flags',
+billingSamples:'Samples {samples} · theoretical ${theoretical} · upstream charge ${actual} · difference ${diff} ({pct}%)',
+billingDiffNote:'The difference is simply the gap between two data sets, for reference only; see suggestions below to adjust usage.',
+billingNoActual:'No upstream charge data yet: record actual charges in request details, or reconciliation runs automatically when upstream responses include a cost field. Theoretical cost is recorded per request from unit price × ratio.',
+diffLabel:'Difference',
+quotaRemaining:'Remaining ${remaining}',quotaTotal:' / total ${total} ({pct}% used)',
+forecastInsufficient:'Forecast: not enough samples',
+forecastLine:'About ${rate}/day weighted over 1h/24h/7d; estimated to run out on {date} (about {days} days), for reference only',
+rpmTitle:'RPM / TPM (last 60s)',rpmGlobal:'Global {rpm} RPM · {tpm} TPM',rpmLimit:' / limit {limit}',nearLimit:'near limit',
+suggestionsNone:'No suggestions; current usage looks balanced.',
+billInputCost:'Input cost',billOutputCost:'Output cost',billCachedCost:'Cache read cost',
+billInputPrice:'Input price',billOutputPrice:'Output price',billCachedPrice:'Cache read price',
+billTier:'Tier',billRatio:'Ratio',billOriginal:'Original',billTheoretical:'Theoretical cost',
+billActual:'Upstream charge',billDiff:'Difference',billNone:'No cost detail for this request (no unit price configured, or billing is off)',
+noEvents:'None',
+confirmText:'{from} failed ({trigger}). Switch to {to}? {note}',
+wizardDetected:'Detected: {names}',wizardNone:'No known agent detected',wizardNoModel:'No model configured; cannot test',
+importDiff:'Import changes:\n{paths}\nApply?',purgeConfirm:'Clear all local cache, logs, debug records and credential references?',purged:'Purged: {report}',
+cmdDiagnose:'Diagnose',cmdWizard:'Setup wizard',cmdPresetSaver:'Saver preset',cmdPresetBalanced:'Balanced preset',cmdPresetSpeed:'Speed preset',
+cmdExportConfig:'Export config',cmdExportRequests:'Export requests',cmdPurge:'Purge local data',cmdRefresh:'Refresh',
+sug_cache:'Cache hit rate is about {pct}%, on the low side. Try multi-turn conversations in one session, keep the system prompt and tool definitions unchanged, and avoid frequent model switching; a stable prefix improves cache hits and lowers input cost.',
+sug_output:'Output tokens are about {pct}% of usage. Output is usually priced higher than input; try capping output length, lowering reasoning effort, or asking for concise answers.',
+sug_reasoning:'Reasoning tokens are about {pct}% of output. Lower reasoning effort for simple tasks and raise it for complex ones.',
+sug_ttft:'Average time to first token is about {ms}ms. Try a shorter context, enable tiered compression, or route simple requests to a faster model.',
+sug_modelChoice:'Most cost comes from {model} (input ${price}/1M, about {multiple}x {cheap}). Consider {cheap} for simple tasks and keep {model} for complex ones.',
+sug_rpmModel:'{model} is at about {rpm} RPM, {pct}% of the configured limit {limit}. Stagger requests, lower concurrency, or raise the limit.',
+sug_rpmGlobal:'Global rate is about {rpm} RPM, {pct}% of the configured limit {limit}. Stagger requests or lower concurrency.'}};
 const $=id=>document.getElementById(id);
+let lang=localStorage.getItem('ag-lang')||((navigator.language||'').toLowerCase().startsWith('zh')?'zh':'en');
+const t=(k,p={})=>{let s=I18N[lang][k]??I18N.zh[k]??k;for(const[n,v]of Object.entries(p))s=s.replaceAll('{'+n+'}',v);return s};
+function applyStatic(){document.documentElement.lang=lang==='zh'?'zh-CN':'en';
+ document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
+ document.querySelectorAll('[data-i18n-title]').forEach(el=>el.title=t(el.dataset.i18nTitle));
+ document.querySelectorAll('[data-i18n-ph]').forEach(el=>el.placeholder=t(el.dataset.i18nPh));
+ $('langZh').classList.toggle('on',lang==='zh');$('langEn').classList.toggle('on',lang==='en');}
+function setLang(l){lang=l;localStorage.setItem('ag-lang',l);applyStatic();refresh()}
+$('langZh').onclick=()=>setLang('zh');$('langEn').onclick=()=>setLang('en');
 const token=new URLSearchParams(location.search).get('token');
 const api=(p,opt={})=>fetch(p+(token?(p.includes('?')?'&':'?')+'token='+token:''),{headers:{'content-type':'application/json'},...opt});
 const post=(p,body)=>api(p,{method:'POST',body:JSON.stringify(body||{})}).then(r=>r.json());
@@ -98,7 +253,7 @@ function pie(id,legendId,data){const c=$(id),x=c.getContext('2d');c.width=c.clie
   x.arc(c.width/2,200,160,a,a+sweep);x.fillStyle=COLORS[i%COLORS.length];x.fill();a+=sweep});
  x.globalCompositeOperation='destination-out';x.beginPath();x.arc(c.width/2,200,95,0,7);x.fill();x.globalCompositeOperation='source-over';
  c.title=data.map(d=>d.label+': '+d.value).join(' · ');
- $(legendId).innerHTML=data.map((d,i)=>`<span data-s="${id+d.label}" class="${hiddenSeries.has(id+d.label)?'off':''}" style="color:${COLORS[i%COLORS.length]}">● ${d.label}: ${(+d.value).toFixed?+(+d.value).toFixed(4):d.value}</span>`).join('')||'暂无数据';
+ $(legendId).innerHTML=data.map((d,i)=>`<span data-s="${id+d.label}" class="${hiddenSeries.has(id+d.label)?'off':''}" style="color:${COLORS[i%COLORS.length]}">● ${d.label}: ${(+d.value).toFixed?+(+d.value).toFixed(4):d.value}</span>`).join('')||t('noData');
  $(legendId).querySelectorAll('span').forEach(el=>el.onclick=()=>{const k=el.dataset.s;hiddenSeries.has(k)?hiddenSeries.delete(k):hiddenSeries.add(k);refresh()});}
 function line(id,series){const c=$(id),x=c.getContext('2d');c.width=c.clientWidth*2;c.height=400;
  series.forEach((s,si)=>{const max=Math.max(100,...s.values);x.beginPath();x.strokeStyle=COLORS[si];x.lineWidth=3;
@@ -108,39 +263,44 @@ function bars(id,data){const c=$(id),x=c.getContext('2d');c.width=c.clientWidth*
  const max=Math.max(1,...data.map(d=>d.value)),w=(c.width-40)/Math.max(1,data.length);
  data.forEach((d,i)=>{x.fillStyle=COLORS[i%COLORS.length];const h=d.value/max*330;x.fillRect(20+i*w+4,380-h,w-8,h)});
  c.title=data.map(d=>d.label+': '+d.value).join(' · ');}
+const SUG_KEY={'cache':'sug_cache','output':'sug_output','reasoning':'sug_reasoning','ttft':'sug_ttft','model-choice':'sug_modelChoice','rpm-model':'sug_rpmModel','rpm-global':'sug_rpmGlobal'};
+function sugText(x){const k=SUG_KEY[x.key||x.type];return k&&x.params?t(k,x.params):(lang==='en'?(x.textEn||x.text):x.text)}
 async function refresh(){S=await(await api('/__panel/api/stats?range='+$('range').value+(selConv?'&conversation='+encodeURIComponent(selConv):''))).json();
  const last=S.requests[S.requests.length-1];
- $('sub').textContent=`v${S.version} · 运行 ${Math.round(S.uptimeMs/1000)}s · 并发 ${S.running} · 排队 ${S.queued} · 内存 ${S.rssMB}MB · ${S.credentialBackend}`;
+ $('sub').textContent=t('subLine',{version:S.version,sec:Math.round(S.uptimeMs/1000),running:S.running,queued:S.queued,rss:S.rssMB,backend:S.credentialBackend});
  $('debugbar').style.display=S.privacy==='debug'?'block':'none';
  $('unread').style.display=S.unread?'inline':'none';$('unread').textContent=S.unread;
- $('presetName').textContent='当前: '+(S.preset||'custom');$('mode').value=S.mode;$('privacy').value=S.privacy;
+ $('presetName').textContent=t('currentPreset',{name:S.preset?({saver:t('presetSaver'),balanced:t('presetBalanced'),speed:t('presetSpeed')}[S.preset]||S.preset):t('presetCustom')});
+ $('mode').value=S.mode;$('privacy').value=S.privacy;
  document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('on',b.dataset.preset===S.preset));
  const anomalies=S.events.filter(e=>Date.now()-e.at<3600000).length;
- $('kpis').innerHTML=[['当前模型',last?.model||'—'],['缓存命中',last?.cachePct==null?'—':last.cachePct+'%'],
-  ['上下文占用',last?.contextPct==null?'—':last.contextPct+'%'],['今日费用','$'+S.todayCost],['近1小时异常',anomalies]]
+ $('kpis').innerHTML=[[t('kpiModel'),last?.model||'—'],[t('kpiCache'),last?.cachePct==null?'—':last.cachePct+'%'],
+  [t('kpiContext'),last?.contextPct==null?'—':last.contextPct+'%'],[t('kpiTodayCost'),'$'+S.todayCost],
+  [t('kpiTtft'),last?last.ttftMs+'ms':'—'],[t('kpiTps'),last?.tps==null?'—':last.tps+' tok/s'],
+  ['RPM / TPM',(S.billing?S.billing.rpm.rpm+' / '+S.billing.rpm.tpm:'—')],[t('kpiAnomalies'),anomalies]]
   .map(([k,v])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
  const agg=S.conversations.reduce((a,c)=>({input:a.input+c.input,cached:a.cached+c.cached,output:a.output+c.output}),{input:0,cached:0,output:0});
- pie('pieTokens','pieTokensLegend',[{label:'未缓存输入',value:Math.max(0,agg.input-agg.cached)},{label:'缓存命中',value:agg.cached},{label:'输出',value:agg.output},
-  {label:'推理',value:S.requests.reduce((s,r)=>s+(r.reasoning||0),0)}]);
+ pie('pieTokens','pieTokensLegend',[{label:t('tokUncached'),value:Math.max(0,agg.input-agg.cached)},{label:t('tokCached'),value:agg.cached},{label:t('tokOutput'),value:agg.output},
+  {label:t('tokReasoning'),value:S.requests.reduce((s,r)=>s+(r.reasoning||0),0)}]);
  pie('pieCost','pieCostLegend',Object.entries(S.byModelCost).map(([label,value])=>({label,value})));
  const comp=S.conversations.find(c=>c.id===selConv)?.composition||S.conversations[0]?.composition||{};
- pie('pieCtx','pieCtxLegend',[{label:'对话',value:comp.conversation||0},{label:'工具结果',value:comp.toolResults||0},
-  {label:'系统',value:comp.system||0},{label:'工具定义',value:comp.tools||0},{label:'Skills',value:comp.skills||0}]);
+ pie('pieCtx','pieCtxLegend',[{label:t('ctxConversation'),value:comp.conversation||0},{label:t('ctxToolResults'),value:comp.toolResults||0},
+  {label:t('ctxSystem'),value:comp.system||0},{label:t('ctxTools'),value:comp.tools||0},{label:t('ctxSkills'),value:comp.skills||0}]);
  pie('pieAgent','pieAgentLegend',Object.entries(S.byAgent).map(([label,value])=>({label,value})));
  let cum=0;const cumCost=S.requests.map(r=>cum+=r.cost);
- line('line',[{label:'缓存%',values:S.requests.map(r=>r.cachePct||0)},{label:'TTFT',values:S.requests.map(r=>r.ttftMs)},
-  {label:'上下文%',values:S.requests.map(r=>r.contextPct||0)},{label:'费用累计',values:cumCost}]);
- $('lineLegend').textContent='蓝 缓存% · 绿 TTFT · 黄 上下文% · 红 费用累计（压缩/换模型见事件）';
+ line('line',[{label:t('lineCache'),values:S.requests.map(r=>r.cachePct||0)},{label:'TTFT',values:S.requests.map(r=>r.ttftMs)},
+  {label:t('lineContext'),values:S.requests.map(r=>r.contextPct||0)},{label:t('lineCumCost'),values:cumCost}]);
+ $('lineLegend').textContent=t('lineLegend');
  bars('bars',[...S.daily.slice(-30).map(d=>({label:d.date+' tok',value:d.tokens})),
-  ...Object.entries(S.byModelCount).map(([label,value])=>({label:label+' 次',value}))]);
+  ...Object.entries(S.byModelCount).map(([label,value])=>({label:t('barTimes',{name:label}),value}))]);
  $('barsLegend').textContent=S.daily.slice(-7).map(d=>`${d.date}: ${d.tokens} tok $${d.cost.toFixed(4)}`).join(' · ');
  $('convs').innerHTML=S.conversations.map(c=>`<div class="conv ${c.id===selConv?'sel':''}" data-conv="${c.id}">
-  ${c.archived?'🗄':'🟢'} ${c.agent} · ${c.id} <span class="muted">${c.model||'—'} · ${c.requests} 请求 · $${c.cost.toFixed(4)} · 缓存 ${c.lastCachePct??'—'}%</span></div>`).join('')||'暂无对话';
+  ${c.archived?'🗄':'🟢'} ${t('convLine',{agent:c.agent,id:c.id,model:c.model||'—',requests:c.requests,cost:c.cost.toFixed(4),cache:c.lastCachePct??'—'})}</div>`).join('')||t('noConversations');
  $('convs').querySelectorAll('.conv').forEach(el=>el.onclick=()=>{selConv=selConv===el.dataset.conv?null:el.dataset.conv;refresh()});
  $('models').innerHTML=S.models.map(m=>`<div class="model-row" draggable="true" data-model="${m.name}">
-  ${m.available?'🟢':'🔴'} <b>${m.name}</b> <span class="muted">${m.protocol} · 失败 ${m.health.failures}${m.circuitRemainingMs?' · 熔断 '+Math.ceil(m.circuitRemainingMs/1000)+'s':''}</span>
-  <label><input type="checkbox" data-toggle="${m.name}" ${m.enabled?'checked':''}>启用</label>
-  <button data-switch="${m.name}">手动切到此</button></div>`).join('')||'未配置模型';
+  ${m.available?'🟢':'🔴'} <b>${m.name}</b> <span class="muted">${m.protocol} · ${t('modelFailures',{n:m.health.failures})}${m.circuitRemainingMs?' · '+t('circuit',{sec:Math.ceil(m.circuitRemainingMs/1000)}):''}</span>
+  <label><input type="checkbox" data-toggle="${m.name}" ${m.enabled?'checked':''}>${t('enabled')}</label>
+  <button data-switch="${m.name}">${t('switchTo')}</button></div>`).join('')||t('noModels');
  $('models').querySelectorAll('[data-toggle]').forEach(el=>el.onchange=()=>post('/__panel/api/models/toggle',{name:el.dataset.toggle,enabled:el.checked}).then(refresh));
  $('models').querySelectorAll('[data-switch]').forEach(el=>el.onclick=()=>post('/__panel/api/models/switch',{conversation:selConv||S.conversations[0]?.id,model:el.dataset.switch}).then(refresh));
  let dragName=null;
@@ -149,23 +309,45 @@ async function refresh(){S=await(await api('/__panel/api/stats?range='+$('range'
   el.ondragover=e=>e.preventDefault();
   el.ondrop=()=>{const order=S.models.map(m=>m.name);order.splice(order.indexOf(dragName),1);
    order.splice(order.indexOf(el.dataset.model),0,dragName);post('/__panel/api/models/order',{order}).then(refresh)};});
- const featNames={failover:'自动换模型',concurrency:'并发控制',metrics:'指标',panel:'面板',prefixAudit:'前缀审计',outputLimit:'输出长度控制',
-  compression:'分级压缩',toolTrim:'工具结果裁剪',dynamicPostpone:'动态内容后置',toolSort:'工具排序',cacheAffinity:'缓存亲和键',
-  keepalive:'缓存保活',budget:'预算闸门',notifications:'异常通知',charts:'图表',statusline:'状态栏'};
- $('features').innerHTML=Object.entries(S.features).map(([k,v])=>`<label><input type="checkbox" data-feat="${k}" ${v?'checked':''}>${featNames[k]||k}</label>`).join('');
+ $('features').innerHTML=Object.entries(S.features).map(([k,v])=>`<label><input type="checkbox" data-feat="${k}" ${v?'checked':''}>${I18N[lang]['feat_'+k]||k}</label>`).join('');
  $('features').querySelectorAll('[data-feat]').forEach(el=>el.onchange=()=>post('/__panel/api/config',{features:{[el.dataset.feat]:el.checked}}).then(refresh));
  $('concGlobal').value=S.concurrency.global;$('maxOut').value=S.limits.maxOutputTokens;$('dailyBudget').value=S.budget.dailyLimit||'';
- $('keepaliveInfo').textContent=S.keepaliveActive.length?'缓存保活中（正在花钱）: '+S.keepaliveActive.join(','):'';
- $('privacyCats').innerHTML='敏感类别: '+Object.entries(S.privacyCategories).map(([k,v])=>
-  `<label><input type="checkbox" data-cat="${k}" ${v?'checked':''}>${{body:'对话正文',links:'链接',headers:'请求头',paths:'个人路径',costs:'费用'}[k]||k}</label>`).join('');
+ $('keepaliveInfo').textContent=S.keepaliveActive.length?t('keepaliveActive',{names:S.keepaliveActive.join(',')}):'';
+ $('privacyCats').innerHTML=t('privacyCategories')+Object.entries(S.privacyCategories).map(([k,v])=>
+  `<label><input type="checkbox" data-cat="${k}" ${v?'checked':''}>${I18N[lang]['cat_'+k]||k}</label>`).join('');
  $('privacyCats').querySelectorAll('[data-cat]').forEach(el=>el.onchange=()=>post('/__panel/api/config',{privacyCategories:{[el.dataset.cat]:el.checked}}).then(refresh));
  const f=$('reqFilter').value;const reqs=S.requests.filter(r=>!f||r.flags?.includes(f));
- $('reqs').innerHTML='<tr><th>模型</th><th>Agent</th><th>状态</th><th>TTFT</th><th>TPS</th><th>缓存%</th><th>上下文%</th><th>费用</th><th>标记</th></tr>'+
-  reqs.slice(-20).reverse().map(r=>`<tr><td>${r.model}</td><td>${r.agent}</td><td class="${r.status<400?'ok':'bad'}">${r.status}</td><td>${r.ttftMs}ms</td><td>${r.tps??'—'}</td><td>${r.cachePct??'—'}</td><td>${r.contextPct??'—'}</td><td>$${r.cost}</td><td>${(r.flags||[]).join(',')}</td></tr>`).join('');
- $('events').innerHTML=S.events.slice(-12).reverse().map(e=>`<div>${new Date(e.at).toLocaleTimeString()} ${e.type} ${e.from||e.model||''} ${e.to?'→ '+e.to:''} ${e.reason||''}</div>`).join('')||'无';
+ $('reqs').innerHTML=`<tr><th>${t('reqModel')}</th><th>Agent</th><th>${t('reqStatus')}</th><th>TTFT</th><th>TPS</th><th>${t('reqCache')}</th><th>${t('reqContext')}</th><th>${t('reqCost')}</th><th>${t('reqFlags')}</th></tr>`+
+  reqs.slice(-20).reverse().map(r=>`<tr data-bill="${S.requests.indexOf(r)}" style="cursor:pointer"><td>${r.model}</td><td>${r.agent}</td><td class="${r.status<400?'ok':'bad'}">${r.status}</td><td>${r.ttftMs}ms</td><td>${r.tps??'—'}</td><td>${r.cachePct??'—'}</td><td>${r.contextPct??'—'}</td><td>$${r.cost}</td><td>${(r.flags||[]).join(',')}</td></tr>`).join('');
+ const B=S.billing;
+ if(B){const d=B.deviation;
+  $('billingSummary').innerHTML=d.samples?t('billingSamples',{samples:d.samples,theoretical:d.theoretical,actual:d.actual,diff:d.diff,pct:d.diffPct??'—'})+
+   `<br><span class="muted">${t('billingDiffNote')}</span>`:t('billingNoActual');
+  line('diffLine',[{label:t('diffLabel'),values:d.series.map(x=>x.diff)}]);
+  $('quotas').innerHTML=B.quotas.length?B.quotas.map(q=>`<div>${q.low?'⚠ ':''}<b>${q.model}</b> ${t('quotaRemaining',{remaining:q.remaining})}${q.total!=null?t('quotaTotal',{total:q.total,pct:q.usedPct}):''}
+   <div class="muted">${q.forecast?.insufficient?t('forecastInsufficient'):q.forecast?t('forecastLine',{rate:q.forecast.ratePerDay,date:new Date(q.forecast.eta).toLocaleDateString(lang==='zh'?'zh-CN':'en-US'),days:q.forecast.remainingDays}):''}</div></div>`).join('')
+   :t('quotaUnconfigured');
+  $('rpmInfo').innerHTML=`<div class="k">${t('rpmTitle')}</div>${t('rpmGlobal',{rpm:B.rpm.rpm,tpm:B.rpm.tpm})}${B.rpm.limit?t('rpmLimit',{limit:B.rpm.limit})+(B.rpm.nearLimit?` <span class="warn">${t('nearLimit')}</span>`:''):''}<br>`+
+   Object.entries(B.rpm.byModel).map(([n,v])=>`${n}: ${v.rpm} RPM · ${v.tpm} TPM${v.limit?' / '+v.limit+(v.nearLimit?` <span class="warn">${t('nearLimit')}</span>`:''):''}`).join('<br>');
+  $('suggestions').innerHTML=B.suggestions.length?B.suggestions.map(x=>`<div>${x.level==='warn'?'⚠':'💡'} ${sugText(x)}</div>`).join(''):t('suggestionsNone');
+ }
+ $('reqs').querySelectorAll('[data-bill]').forEach(el=>el.onclick=()=>{const r=S.requests[+el.dataset.bill];const b=r?.billing;
+  $('billBody').innerHTML=b?`<table>
+   <tr><td>${t('billInputCost')}</td><td>$${b.inputCost}</td></tr><tr><td>${t('billOutputCost')}</td><td>$${b.outputCost}</td></tr>
+   <tr><td>${t('billCachedCost')}</td><td>$${b.cachedCost}</td></tr>
+   <tr><td>${t('billInputPrice')}</td><td>$${b.inputPrice} / 1M Token</td></tr>
+   <tr><td>${t('billOutputPrice')}</td><td>$${b.outputPrice} / 1M Token</td></tr>
+   <tr><td>${t('billCachedPrice')}</td><td>$${b.cachedPrice} / 1M Token</td></tr>
+   <tr><td>${t('billTier')}</td><td>${b.tier}</td></tr><tr><td>${t('billRatio')}</td><td>${b.ratio.toFixed(2)}x</td></tr>
+   <tr><td>${t('billOriginal')}</td><td>$${b.original}</td></tr><tr><td>${t('billTheoretical')}</td><td>$${b.theoretical}</td></tr>
+   ${r.actualCharge!=null?`<tr><td>${t('billActual')}</td><td>$${r.actualCharge}</td></tr>
+   <tr><td>${t('billDiff')}</td><td>$${r.deviation?.diff}（${r.deviation?.diffPct??'—'}%）</td></tr>`:''}
+   </table>`:t('billNone');
+  $('billDlg').showModal();});
+ $('events').innerHTML=S.events.slice(-12).reverse().map(e=>`<div>${new Date(e.at).toLocaleTimeString(lang==='zh'?'zh-CN':'en-US')} ${e.type} ${e.from||e.model||''} ${e.to?'→ '+e.to:''} ${e.reason||''}</div>`).join('')||t('noEvents');
  const pending=S.pendingConfirmations[0];
  if(pending&&confirmId!==pending.id){confirmId=pending.id;
-  $('confirmText').textContent=`${pending.from} 失败（${pending.trigger}），切到 ${pending.to}？${pending.note||''}`;
+  $('confirmText').textContent=t('confirmText',{from:pending.from,trigger:pending.trigger,to:pending.to,note:(lang==='en'?(pending.noteEn||pending.note):pending.note)||''});
   $('confirmDlg').showModal();}
 }
 $('confirmYes').onclick=()=>{post('/__panel/api/confirm',{id:confirmId,approve:true});$('confirmDlg').close();confirmId=null;setTimeout(refresh,300)};
@@ -179,29 +361,30 @@ $('savePolicy').onclick=()=>post('/__panel/api/config',{concurrency:{global:+$('
 $('diagnose').onclick=async()=>{const d=await(await api('/__panel/api/diagnose')).json();
  $('diagOut').textContent=d.checks.map(c=>(c.ok?'✔':'✘')+c.name+': '+c.detail).join(' · ')};
 $('wizardBtn').onclick=async()=>{const w=await post('/__panel/api/wizard',{});
- $('wizardBody').textContent='探测到: '+Object.entries(w.detected).filter(([,v])=>v).map(([k])=>k).join(', ')||'未探测到已知 Agent';
+ const names=Object.entries(w.detected).filter(([,v])=>v).map(([k])=>k).join(', ');
+ $('wizardBody').textContent=names?t('wizardDetected',{names}):t('wizardNone');
  $('wizardDlg').showModal()};
 document.querySelectorAll('[data-wpreset]').forEach(b=>b.onclick=()=>post('/__panel/api/wizard',{preset:b.dataset.wpreset}).then(refresh));
 $('wizardTest').onclick=async()=>{const w=await post('/__panel/api/wizard',{test:true});
- $('wizardBody').textContent=w.test?w.test.checks.map(c=>(c.ok?'✔':'✘')+c.name).join(' · '):'未配置模型，无法测试'};
+ $('wizardBody').textContent=w.test?w.test.checks.map(c=>(c.ok?'✔':'✘')+c.name).join(' · '):t('wizardNoModel')};
 $('exportReqs').onclick=()=>location.href='/__panel/api/export-requests?filter='+$('reqFilter').value+(token?'&token='+token:'');
 $('exportCfg').onclick=async()=>{const c=await(await api('/__panel/api/config/export')).json();
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));
  a.download='agent-gateway-config.json';a.click()};
 $('importCfg').onchange=async e=>{const cfg=JSON.parse(await e.target.files[0].text());
  const prev=await post('/__panel/api/config/import',{preview:true,config:cfg});
- if(confirm('导入差异:\n'+prev.diff.map(d=>d.path).join('\n')+'\n确认应用？')){await post('/__panel/api/config/import',{config:cfg});refresh()}};
-$('purge').onclick=async()=>{if(!confirm('清除全部本地缓存、日志、调试记录和凭据引用？'))return;
- const r=await post('/__panel/api/purge',{});$('cfgOut').textContent='已清理: '+JSON.stringify(r.report);refresh()};
+ if(confirm(t('importDiff',{paths:prev.diff.map(d=>d.path).join('\n')}))){await post('/__panel/api/config/import',{config:cfg});refresh()}};
+$('purge').onclick=async()=>{if(!confirm(t('purgeConfirm')))return;
+ const r=await post('/__panel/api/purge',{});$('cfgOut').textContent=t('purged',{report:JSON.stringify(r.report)});refresh()};
 $('bell').onclick=()=>post('/__panel/api/notifications/read',{}).then(refresh);
-const CMDS=[['一键诊断',()=>$('diagnose').click()],['首次启动向导',()=>$('wizardBtn').click()],
- ['省钱预设',()=>post('/__panel/api/preset',{name:'saver'}).then(refresh)],
- ['均衡预设',()=>post('/__panel/api/preset',{name:'balanced'}).then(refresh)],
- ['极速预设',()=>post('/__panel/api/preset',{name:'speed'}).then(refresh)],
- ['导出配置',()=>$('exportCfg').click()],['导出请求明细',()=>$('exportReqs').click()],
- ['一键清理 purge',()=>$('purge').click()],['刷新',refresh]];
-function renderPalette(q=''){$('paletteList').innerHTML=CMDS.filter(([n])=>n.includes(q))
- .map(([n],i)=>`<div class="cmd" data-i="${CMDS.findIndex(c=>c[0]===n)}">${n}</div>`).join('');
+const cmds=()=>[[t('cmdDiagnose'),()=>$('diagnose').click()],[t('cmdWizard'),()=>$('wizardBtn').click()],
+ [t('cmdPresetSaver'),()=>post('/__panel/api/preset',{name:'saver'}).then(refresh)],
+ [t('cmdPresetBalanced'),()=>post('/__panel/api/preset',{name:'balanced'}).then(refresh)],
+ [t('cmdPresetSpeed'),()=>post('/__panel/api/preset',{name:'speed'}).then(refresh)],
+ [t('cmdExportConfig'),()=>$('exportCfg').click()],[t('cmdExportRequests'),()=>$('exportReqs').click()],
+ [t('cmdPurge'),()=>$('purge').click()],[t('cmdRefresh'),refresh]];
+function renderPalette(q=''){const CMDS=cmds();$('paletteList').innerHTML=CMDS.filter(([n])=>n.toLowerCase().includes(q.toLowerCase()))
+ .map(([n])=>`<div class="cmd" data-i="${CMDS.findIndex(c=>c[0]===n)}">${n}</div>`).join('');
  $('paletteList').querySelectorAll('.cmd').forEach(el=>el.onclick=()=>{$('palette').style.display='none';CMDS[+el.dataset.i][1]()});}
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('palette').style.display='block';renderPalette();$('paletteInput').focus()}
@@ -209,5 +392,5 @@ document.addEventListener('keydown',e=>{
  if(e.key>='1'&&e.key<='3'&&document.activeElement.tagName!=='INPUT')post('/__panel/api/preset',{name:['saver','balanced','speed'][+e.key-1]}).then(refresh);});
 $('paletteInput').oninput=e=>renderPalette(e.target.value);
 $('palette').onclick=e=>{if(e.target.id==='palette')$('palette').style.display='none'};
-refresh();setInterval(refresh,2000);
+applyStatic();refresh();setInterval(refresh,2000);
 </script></body></html>

@@ -19,7 +19,10 @@
     "budget": false,
     "notifications": true,
     "charts": true,
-    "statusline": true
+    "statusline": true,
+    "billing": true,
+    "suggestions": true,
+    "quota": true
   },
   "concurrency": {
     "global": 8,
@@ -58,8 +61,15 @@
       "price": {
         "input": 1.0,
         "cached": 0.1,
-        "output": 2.0
-      }
+        "output": 2.0,
+        "ratio": 1,
+        "tier": "Standard"
+      },
+      "quota": {
+        "total": 100,
+        "lowPct": 20
+      },
+      "rpmLimit": 60
     },
     {
       "name": "model-b",
@@ -74,5 +84,9 @@
         "output": 2.4
       }
     }
-  ]
+  ],
+  "rateLimit": {
+    "rpm": null,
+    "warnPct": 80
+  }
 }

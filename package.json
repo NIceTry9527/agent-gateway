@@ -13,8 +13,8 @@
     "start": "node --max-old-space-size=128 src/gateway.mjs",
     "statusline": "node src/statusline.mjs",
     "purge": "node src/gateway.mjs purge",
-    "test": "node tests/test.mjs && node tests/full.test.mjs"
+    "test": "node tests/test.mjs && node tests/full.test.mjs && node tests/billing.test.mjs && node tests/i18n.test.mjs"
   },
   "type": "module",
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

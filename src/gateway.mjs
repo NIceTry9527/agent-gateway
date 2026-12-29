@@ -17,6 +17,7 @@ import { redact, log } from './redact.mjs';
 import { convertRequest, normalizeResponse, renderResponse, StreamTranslator } from './convert.mjs';
 import { PRESETS, applyPreset, applyLimits, sortTools, dynamicContent, postponeDynamic,
   trimToolResults, compress, cacheDropReason, budgetDecision, estimateTokens, contextComposition } from './policy.mjs';
+import { priceDetail, deviation, deviationSummary, suggestions, quotaView, forecast, rpmStats } from './billing.mjs';
 import { getCredential, setCredential, deleteCredential, listCredentialRefs, purgeCredentials, credentialBackend } from './credentials.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +36,9 @@ export const defaultConfig = {
   panelToken: null, requirePanelToken: false,
   features: { failover: true, concurrency: true, metrics: true, panel: true, prefixAudit: true,
     outputLimit: false, compression: false, toolTrim: false, dynamicPostpone: false, toolSort: false,
-    cacheAffinity: false, keepalive: false, budget: false, notifications: true, charts: true, statusline: true },
+    cacheAffinity: false, keepalive: false, budget: false, notifications: true, charts: true, statusline: true,
+    billing: true, suggestions: true, quota: true },
+  rateLimit: { rpm: null, warnPct: 80 }, // global RPM display/warning limit (not a hard block)
   concurrency: { global: 8, perModel: 4, perConversation: 2 },
   circuit: { failureThreshold: 3, cooldownMs: 60000 },
   ttftTimeoutMs: 30000,
@@ -170,17 +173,16 @@ export function agentOf(req) {
 export function extractUsage(obj) {
   const u = obj?.usage || obj?.response?.usage;
   if (!u) return null;
+  const actualCharge = u.cost ?? u.total_cost ?? u.charge ?? u.user_charge ?? obj?.cost ?? null;
   if (u.input_tokens != null || u.cache_read_input_tokens != null) {
     return { input: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0), cached: u.cache_read_input_tokens ?? u.input_tokens_details?.cached_tokens ?? 0,
-      output: u.output_tokens || 0, reasoning: u.output_tokens_details?.reasoning_tokens || 0 };
+      output: u.output_tokens || 0, reasoning: u.output_tokens_details?.reasoning_tokens || 0, actualCharge };
   }
   return { input: u.prompt_tokens || 0, cached: u.prompt_tokens_details?.cached_tokens ?? u.cached_tokens ?? 0,
-    output: u.completion_tokens || 0, reasoning: u.completion_tokens_details?.reasoning_tokens || 0 };
+    output: u.completion_tokens || 0, reasoning: u.completion_tokens_details?.reasoning_tokens || 0, actualCharge };
 }
 export function estimateCost(model, usage) {
-  if (!usage || !model?.price) return 0;
-  const p = model.price;
-  return ((usage.input - usage.cached) * (p.input || 0) + usage.cached * (p.cached ?? p.input ?? 0) + usage.output * (p.output || 0)) / 1e6;
+  return priceDetail(model, usage)?.theoretical || 0;
 }
 
 function upstreamRequest(model, reqPath, headers, bodyBuf, ttftTimeoutMs) {
@@ -231,7 +233,7 @@ export function createGateway(cfg) {
     if (mode === 'auto') return true;
     const id = 'cf_' + Math.random().toString(36).slice(2, 10);
     notify(state, cfg, 'confirm-switch', { id, from, to, trigger, conversation: convId,
-      note: '切换模型将丢失提示缓存' });
+      note: '切换模型将丢失提示缓存', noteEn: 'Switching models will lose the prompt cache' });
     return new Promise(resolve => {
       const timer = setTimeout(() => { state.pendingConfirmations.delete(id); resolve(false); }, cfg.manualConfirmTimeoutMs);
       state.pendingConfirmations.set(id, { id, from, to, trigger, conversation: convId, at: Date.now(),
@@ -443,7 +445,10 @@ export function createGateway(cfg) {
           const durationMs = Date.now() - started;
           const ttftMs = firstByteAt ? firstByteAt - started : durationMs;
           const usage = normalized.usage;
-          const cost = estimateCost(model, usage);
+          const billing = cfg.features.billing ? priceDetail(model, usage) : null;
+          const cost = billing?.theoretical ?? estimateCost(model, usage);
+          const actualCharge = usage?.actualCharge ?? null;
+          const dev = billing && actualCharge != null ? deviation(billing, actualCharge) : null;
           const cachePct = usage?.input ? +(100 * usage.cached / usage.input).toFixed(1) : null;
           const dropReason = cacheDropReason({ prevCachePct: conv.lastCachePct, cachePct, prefixChanged, modelSwitched, idleMs });
           if (dropReason) notify(state, cfg, 'cache-drop', { conversation: convId, reason: dropReason, from: conv.lastCachePct, to: cachePct });
@@ -454,7 +459,7 @@ export function createGateway(cfg) {
             status: upRes.statusCode, ttftMs, durationMs,
             tps: usage?.output && durationMs > ttftMs ? +(usage.output / ((durationMs - ttftMs) / 1000)).toFixed(1) : null,
             input: usage?.input ?? null, cached: usage?.cached ?? null, output: usage?.output ?? null,
-            reasoning: usage?.reasoning ?? null, cachePct, cost: +cost.toFixed(6),
+            reasoning: usage?.reasoning ?? null, cachePct, cost: +cost.toFixed(6), billing, actualCharge, deviation: dev,
             contextPct: usage?.input && model.contextLimit ? +(100 * usage.input / model.contextLimit).toFixed(1) : null,
             flags: [...(modelSwitched ? ['switched'] : []), ...(dropReason ? ['cache-drop'] : []),
               ...(result.notes?.some(n => n.startsWith('compress')) ? ['compressed'] : []),
@@ -520,19 +525,31 @@ export function createGateway(cfg) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.2.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.3.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       mode: cfg.mode, preset: cfg.preset, privacy: cfg.privacy,
       debugUntil: cfg.privacy === 'debug' ? state.debugUntil : null,
       features: cfg.features, concurrency: cfg.concurrency, limits: cfg.limits, budget: cfg.budget,
       compression: cfg.compression, keepalive: cfg.keepalive, privacyCategories: cfg.privacyCategories,
       models: cfg.models.map(m => ({ name: m.name, protocol: m.protocol || 'chat', enabled: m.enabled !== false,
-        contextLimit: m.contextLimit || null, price: m.price || null, health: healthOf(state, m.name),
+        contextLimit: m.contextLimit || null, price: m.price || null, ratio: m.ratio ?? m.price?.ratio ?? 1, tier: m.tier ?? m.price?.tier ?? 'Standard', quota: m.quota || null, rpmLimit: m.rpmLimit ?? null, health: healthOf(state, m.name),
         available: modelAvailable(state, m), circuitRemainingMs: Math.max(0, healthOf(state, m.name).openUntil - now) })),
       conversations: [...state.conversations.values()],
       requests: reqs.slice(-200), events: state.events.slice(-50),
       notifications: state.notifications.slice(-50), unread: state.notifications.filter(n => !n.read).length,
       pendingConfirmations: [...state.pendingConfirmations.values()].map(({ resolve, ...rest }) => rest),
       todayCost: +todayCost().toFixed(6), byAgent, byModelCost, byModelCount,
+      billing: cfg.features.billing ? (() => {
+        const rpm = rpmStats(state.requests, cfg.models, cfg.rateLimit?.rpm, now);
+        return { deviation: deviationSummary(reqs), rpm,
+          suggestions: cfg.features.suggestions ? suggestions({ records: reqs, models: cfg.models, rpm }) : [],
+          quotas: cfg.features.quota ? cfg.models.map(m => {
+            const spent = state.requests.filter(r => r.model === m.name).reduce((sum, r) => sum + r.cost, 0);
+            const q = quotaView(m, spent);
+            return q ? { ...q, forecast: forecast(q.remaining, state.requests.filter(r => r.model === m.name), now) } : null;
+          }).filter(Boolean) : [],
+          note: '费用对账仅供参考，实际计费规则以服务方说明为准',
+          noteEn: 'Billing reconciliation is for reference only; actual billing rules are as stated by the provider' };
+      })() : null,
       daily: [...state.daily.values()].sort((a, b) => a.date.localeCompare(b.date)),
       keepaliveActive: [...state.keepalive.keys()],
       credentialBackend, rssMB: +(process.memoryUsage().rss / 1048576).toFixed(1),
@@ -656,6 +673,22 @@ export function createGateway(cfg) {
             if (payload.action === 'set') return sendJson(res, 200, setCredential(payload.ref, payload.value));
             if (payload.action === 'delete') return sendJson(res, 200, { deleted: deleteCredential(payload.ref) });
             return sendJson(res, 200, { refs: listCredentialRefs(), backend: credentialBackend });
+          }
+          if (url.pathname === '/__panel/api/billing/actual') {
+            // Manual entry of an upstream charge for reconciliation (data only).
+            const rec = [...state.requests].reverse().find(r =>
+              (payload.at ? r.at === payload.at : true) && (payload.model ? r.model === payload.model : true) && r.billing);
+            if (!rec) return sendJson(res, 200, { ok: false, error: 'no matching request with billing detail' });
+            rec.actualCharge = payload.actualCharge;
+            rec.deviation = deviation(rec.billing, payload.actualCharge);
+            return sendJson(res, 200, { ok: true, deviation: rec.deviation });
+          }
+          if (url.pathname === '/__panel/api/billing/quota') {
+            const m = cfg.models.find(x => x.name === payload.model);
+            if (!m) return sendJson(res, 200, { ok: false });
+            m.quota = { ...(m.quota || {}), ...(payload.quota || {}) };
+            saveConfig(cfg);
+            return sendJson(res, 200, { ok: true, quota: quotaView(m, state.requests.filter(r => r.model === m.name).reduce((s, r) => s + r.cost, 0)) });
           }
           if (url.pathname === '/__panel/api/notifications/read') {
             state.notifications.forEach(n => { n.read = true; });

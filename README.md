@@ -27,15 +27,16 @@ All three protocol entrances are implemented; when the upstream protocol differs
 
 Boundary: subscription logins that forbid changing base_url (e.g. ChatGPT subscription) cannot be intercepted; this project does not pretend otherwise.
 
-## Features (v0.2.0)
+## Features (v0.3.0)
 
 - **Failover**: user-ordered queue (panel drag-and-drop), 429/5xx/network/TTFT-timeout triggers, circuit breaker with cooldown, sticky routing per conversation; manual mode (default) asks in the panel and warns about cache loss, per-trigger auto/manual overrides
 - **Concurrency**: global/per-model/per-conversation limits, queueing with priority (main > subagent > background), cancellable queue
 - **Output & budget**: max_output_tokens hard cap (3 levels) with auto-continuation, reasoning-effort cap, per-request/daily budget gate (downgrade or pause)
 - **Cache**: prefix-hash audit naming the changed segment (system/tools), cache-drop attribution (prefix/model/idle/upstream), dynamic-content postponing (warn-only by default), deterministic tool sorting, cache affinity key, keepalive (off by default, cost cap + max duration, visibly indicated)
 - **Context**: tiered compression 60/80/95 (configurable; local deterministic summary, no quota, no prefix pollution), tool-result trimming with retrievable references, context composition stats
-- **Panel**: one-screen five KPIs; donut charts (tokens/cost/context/agent), lines (cache/TTFT/context/cumulative cost), bars (daily/per-model); range session/today/7d/30d, legend click filtering; conversation list switching; request filtering + redacted export; model drag/enable/manual switch; instant policy editing; presets saver/balanced/speed; one-click diagnostics; first-run wizard; config import (diff preview) / export (no secrets); Ctrl+K command palette; anomaly badge; light/dark, zero CDN
+- **Panel**: one-screen five KPIs; donut charts (tokens/cost/context/agent), lines (cache/TTFT/context/cumulative cost), bars (daily/per-model); range session/today/7d/30d, legend click filtering; conversation list switching; request filtering + redacted export; model drag/enable/manual switch; instant policy editing; presets saver/balanced/speed; one-click diagnostics; first-run wizard; config import (diff preview) / export (no secrets); Ctrl+K command palette; anomaly badge; bilingual panel (中文 / English switch at top, follows browser language by default, choice remembered); light/dark, zero CDN
 - **Privacy**: three tiers (strict default / standard redacted metrics / debug temporary with auto-revert and red banner), per-category toggles, redaction preview, unified redaction layer; API keys by reference only (Windows Credential Manager; in-memory degraded mode elsewhere, explicitly reported); purge with report
+- **Billing reconciliation & usage suggestions (v0.3.0)**: per-model input/cached/output unit prices ($/1M tokens), multiplier and service tier; per-request cost detail (input/output/cached-read amounts, unit prices, tier, multiplier, original vs theoretical); neutral difference view vs actual upstream charge (auto from upstream `cost` field or manual entry) with difference trend — data only, marked "for reference", no characterization of any provider; usage suggestions from data thresholds (low cache hit rate, high output/reasoning share, pricey-model share, RPM near limit); quota view per upstream (manual total/balance, low-quota warning) and exhaustion forecast (weighted 1h/24h/7d burn rate, insufficient-sample state); TTFT, output TPS, RPM/TPM (global + per model, configurable limits with near-limit warnings)
 - **Every feature switchable**, panel and config file in sync
 
 ## Memory
@@ -45,10 +46,10 @@ Idle RSS measured ~65MB, heap ~8.6MB. The <50MB target is not met: an empty Node
 ## Tests
 
 ```bash
-npm test   # 48 tests, mock upstreams, zero real quota
+npm test   # 66 tests, mock upstreams, zero real quota
 ```
 
-Covers pass-through fidelity, three-protocol conversion (tools + streaming), failover/circuit/manual confirm, concurrency queue, output cap continuation, budget, compression/trim/dynamic-postpone, cache-drop attribution, presets/diagnostics/wizard, config import/export, privacy tiers/purge/credentials, multi-conversation/status-line MCP, redaction. See TEST-REPORT.md.
+Covers pass-through fidelity, three-protocol conversion (tools + streaming), failover/circuit/manual confirm, concurrency queue, output cap continuation, budget, compression/trim/dynamic-postpone, cache-drop attribution, presets/diagnostics/wizard, config import/export, privacy tiers/purge/credentials, multi-conversation/status-line MCP, redaction, billing reconciliation (ratio pricing, deviation, suggestions, quota/forecast, RPM). See TEST-REPORT.md.
 
 ## Special Thanks
 
