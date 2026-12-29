@@ -1,0 +1,213 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>agent-gateway</title><style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--text:#16181d;--muted:#6b7280;--border:#e5e7eb;--accent:#2563eb;--bad:#dc2626;--ok:#16a34a;--warn:#d97706}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--text:#e8eaed;--muted:#9aa3af;--border:#262b36;--accent:#60a5fa}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text);padding:20px}
+h1{font-size:18px;margin:0;display:inline}.sub{color:var(--muted);margin:4px 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
+.card .k{color:var(--muted);font-size:12px;margin-bottom:8px}.card .v{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums}
+.wide{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}.wide .card{margin-bottom:0}
+canvas{width:100%;height:200px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:5px 6px;border-bottom:1px solid var(--border);text-align:right}td:first-child,th:first-child{text-align:left}
+.bad{color:var(--bad)}.ok{color:var(--ok)}.warn{color:var(--warn)}.muted{color:var(--muted)}
+button,select,input{font:inherit;padding:5px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer}
+button:hover{border-color:var(--accent)}button.on{background:var(--accent);color:#fff}
+label{display:inline-flex;gap:6px;align-items:center;margin:3px 10px 3px 0}
+.badge{background:var(--bad);color:#fff;border-radius:999px;padding:0 7px;font-size:12px;vertical-align:top}
+#debugbar{display:none;background:var(--bad);color:#fff;padding:8px 12px;border-radius:10px;margin-bottom:12px}
+dialog{border:1px solid var(--border);border-radius:14px;background:var(--card);color:var(--text);max-width:520px;width:92%}
+.model-row{padding:7px 8px;border:1px solid var(--border);border-radius:9px;margin-bottom:7px;cursor:grab}
+.conv{padding:6px 8px;border-radius:8px;cursor:pointer}.conv:hover,.conv.sel{background:var(--bg)}
+#palette{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35)}#palette .box{max-width:480px;margin:12vh auto;background:var(--card);border-radius:14px;padding:14px}
+#palette input{width:100%}#palette div.cmd{padding:8px;cursor:pointer;border-radius:8px}#palette div.cmd:hover{background:var(--bg)}
+.legend span{cursor:pointer;margin-right:10px}.legend span.off{opacity:.35}
+@media(max-width:640px){body{padding:10px}.card .v{font-size:19px}}
+</style></head><body>
+<h1>agent-gateway</h1> <span id="bell" title="异常通知">🔔</span><span id="unread" class="badge" style="display:none"></span>
+<span class="muted">Ctrl+K 命令面板</span>
+<div class="sub" id="sub">加载中…</div>
+<div id="debugbar">⚠ 调试隐私模式已开启：完整请求/响应正在记录，将自动切回严格模式。</div>
+<div class="grid" id="kpis"></div>
+
+<div class="card"><div class="k">预设档位 / 模式 / 时间范围</div>
+ <button data-preset="saver">省钱</button> <button data-preset="balanced">均衡</button> <button data-preset="speed">极速</button>
+ <span id="presetName" class="muted"></span>　
+ <label>模式 <select id="mode"><option value="manual">手动确认切换</option><option value="auto">自动切换</option></select></label>
+ <label>隐私 <select id="privacy"><option value="strict">严格</option><option value="standard">标准</option><option value="debug">调试</option></select></label>
+ <label>范围 <select id="range"><option value="session">本次会话</option><option value="today">今日</option><option value="7d">近7天</option><option value="30d">近30天</option></select></label>
+ <button id="diagnose">一键诊断</button> <button id="wizardBtn">首次启动向导</button> <span id="diagOut" class="muted"></span>
+</div>
+
+<div class="wide">
+ <div class="card"><div class="k">Token 构成</div><canvas id="pieTokens"></canvas><div id="pieTokensLegend" class="legend muted"></div></div>
+ <div class="card"><div class="k">费用按模型</div><canvas id="pieCost"></canvas><div id="pieCostLegend" class="legend muted"></div></div>
+ <div class="card"><div class="k">上下文构成</div><canvas id="pieCtx"></canvas><div id="pieCtxLegend" class="legend muted"></div></div>
+ <div class="card"><div class="k">请求按 Agent</div><canvas id="pieAgent"></canvas><div id="pieAgentLegend" class="legend muted"></div></div>
+ <div class="card"><div class="k">缓存% / TTFT / 上下文% / 费用累计</div><canvas id="line"></canvas><div class="muted" id="lineLegend"></div></div>
+ <div class="card"><div class="k">每日 Token 与费用 / 每模型请求次数</div><canvas id="bars"></canvas><div class="muted" id="barsLegend"></div></div>
+</div>
+
+<div class="wide" style="margin-top:12px">
+ <div class="card"><div class="k">对话（点选切换）</div><div id="convs"></div></div>
+ <div class="card"><div class="k">模型队列（拖拽排序）</div><div id="models"></div></div>
+ <div class="card"><div class="k">功能开关（即时生效）</div><div id="features"></div>
+  <div style="margin-top:8px">
+   <label>全局并发 <input id="concGlobal" type="number" min="1" style="width:64px"></label>
+   <label>输出上限 <input id="maxOut" type="number" min="0" style="width:84px"></label>
+   <label>日预算$ <input id="dailyBudget" type="number" min="0" step="0.1" style="width:76px"></label>
+   <button id="savePolicy">保存策略</button>
+  </div>
+  <div class="muted" id="keepaliveInfo"></div>
+ </div>
+</div>
+
+<div class="card"><div class="k">请求明细
+ <select id="reqFilter"><option value="">全部</option><option value="cache-drop">掉缓存</option><option value="switched">换模型</option><option value="compressed">压缩</option><option value="failed">失败</option></select>
+ <button id="exportReqs">导出（脱敏）</button></div>
+ <div style="overflow:auto"><table id="reqs"></table></div></div>
+
+<div class="card"><div class="k">配置 / 隐私 / 清理</div>
+ <button id="exportCfg">导出配置（不含密钥）</button>
+ <label>导入 <input id="importCfg" type="file" accept=".json"></label>
+ <button id="purge">一键清理 purge</button> <span id="cfgOut" class="muted"></span>
+ <div id="privacyCats" style="margin-top:8px"></div>
+</div>
+
+<div class="card"><div class="k">事件 / 异常通知</div><div id="events" class="muted"></div></div>
+<div class="card"><div class="k">关于 · 特别感谢 / Special Thanks</div>
+<div class="muted">本版本未借用第三方代码（零运行时依赖，图表为手写 Canvas）。后续借用开源项目时将在此逐个列出项目、作者、许可证、借用内容与仓库完整网址。</div></div>
+
+<dialog id="confirmDlg"><h3>确认切换模型？</h3><p id="confirmText"></p>
+<button id="confirmYes">切换</button> <button id="confirmNo">不切换</button></dialog>
+<dialog id="wizardDlg"><h3>首次启动向导</h3><div id="wizardBody" class="muted">探测中…</div>
+<p><button data-wpreset="saver">省钱</button> <button data-wpreset="balanced">均衡</button> <button data-wpreset="speed">极速</button>
+<button id="wizardTest">发测试请求验证</button> <button onclick="document.getElementById('wizardDlg').close()">跳过/完成</button></p></dialog>
+<div id="palette"><div class="box"><input id="paletteInput" placeholder="搜索功能…"><div id="paletteList"></div></div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const token=new URLSearchParams(location.search).get('token');
+const api=(p,opt={})=>fetch(p+(token?(p.includes('?')?'&':'?')+'token='+token:''),{headers:{'content-type':'application/json'},...opt});
+const post=(p,body)=>api(p,{method:'POST',body:JSON.stringify(body||{})}).then(r=>r.json());
+const COLORS=['#2563eb','#16a34a','#f59e0b','#dc2626','#8b5cf6','#06b6d4'];
+let S=null,selConv=null,hiddenSeries=new Set(),confirmId=null;
+function pie(id,legendId,data){const c=$(id),x=c.getContext('2d');c.width=c.clientWidth*2;c.height=400;
+ const vis=data.filter(d=>!hiddenSeries.has(id+d.label));const total=vis.reduce((s,d)=>s+d.value,0);let a=-Math.PI/2;
+ vis.forEach(d=>{const i=data.indexOf(d),sweep=total?d.value/total*Math.PI*2:0;x.beginPath();x.moveTo(c.width/2,200);
+  x.arc(c.width/2,200,160,a,a+sweep);x.fillStyle=COLORS[i%COLORS.length];x.fill();a+=sweep});
+ x.globalCompositeOperation='destination-out';x.beginPath();x.arc(c.width/2,200,95,0,7);x.fill();x.globalCompositeOperation='source-over';
+ c.title=data.map(d=>d.label+': '+d.value).join(' · ');
+ $(legendId).innerHTML=data.map((d,i)=>`<span data-s="${id+d.label}" class="${hiddenSeries.has(id+d.label)?'off':''}" style="color:${COLORS[i%COLORS.length]}">● ${d.label}: ${(+d.value).toFixed?+(+d.value).toFixed(4):d.value}</span>`).join('')||'暂无数据';
+ $(legendId).querySelectorAll('span').forEach(el=>el.onclick=()=>{const k=el.dataset.s;hiddenSeries.has(k)?hiddenSeries.delete(k):hiddenSeries.add(k);refresh()});}
+function line(id,series){const c=$(id),x=c.getContext('2d');c.width=c.clientWidth*2;c.height=400;
+ series.forEach((s,si)=>{const max=Math.max(100,...s.values);x.beginPath();x.strokeStyle=COLORS[si];x.lineWidth=3;
+  s.values.forEach((v,i)=>{const px=20+i*(c.width-40)/Math.max(1,s.values.length-1),py=380-(v/max)*340;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()});
+ c.title=series.map(s=>s.label).join(' / ');}
+function bars(id,data){const c=$(id),x=c.getContext('2d');c.width=c.clientWidth*2;c.height=400;
+ const max=Math.max(1,...data.map(d=>d.value)),w=(c.width-40)/Math.max(1,data.length);
+ data.forEach((d,i)=>{x.fillStyle=COLORS[i%COLORS.length];const h=d.value/max*330;x.fillRect(20+i*w+4,380-h,w-8,h)});
+ c.title=data.map(d=>d.label+': '+d.value).join(' · ');}
+async function refresh(){S=await(await api('/__panel/api/stats?range='+$('range').value+(selConv?'&conversation='+encodeURIComponent(selConv):''))).json();
+ const last=S.requests[S.requests.length-1];
+ $('sub').textContent=`v${S.version} · 运行 ${Math.round(S.uptimeMs/1000)}s · 并发 ${S.running} · 排队 ${S.queued} · 内存 ${S.rssMB}MB · ${S.credentialBackend}`;
+ $('debugbar').style.display=S.privacy==='debug'?'block':'none';
+ $('unread').style.display=S.unread?'inline':'none';$('unread').textContent=S.unread;
+ $('presetName').textContent='当前: '+(S.preset||'custom');$('mode').value=S.mode;$('privacy').value=S.privacy;
+ document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('on',b.dataset.preset===S.preset));
+ const anomalies=S.events.filter(e=>Date.now()-e.at<3600000).length;
+ $('kpis').innerHTML=[['当前模型',last?.model||'—'],['缓存命中',last?.cachePct==null?'—':last.cachePct+'%'],
+  ['上下文占用',last?.contextPct==null?'—':last.contextPct+'%'],['今日费用','$'+S.todayCost],['近1小时异常',anomalies]]
+  .map(([k,v])=>`<div class="card"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+ const agg=S.conversations.reduce((a,c)=>({input:a.input+c.input,cached:a.cached+c.cached,output:a.output+c.output}),{input:0,cached:0,output:0});
+ pie('pieTokens','pieTokensLegend',[{label:'未缓存输入',value:Math.max(0,agg.input-agg.cached)},{label:'缓存命中',value:agg.cached},{label:'输出',value:agg.output},
+  {label:'推理',value:S.requests.reduce((s,r)=>s+(r.reasoning||0),0)}]);
+ pie('pieCost','pieCostLegend',Object.entries(S.byModelCost).map(([label,value])=>({label,value})));
+ const comp=S.conversations.find(c=>c.id===selConv)?.composition||S.conversations[0]?.composition||{};
+ pie('pieCtx','pieCtxLegend',[{label:'对话',value:comp.conversation||0},{label:'工具结果',value:comp.toolResults||0},
+  {label:'系统',value:comp.system||0},{label:'工具定义',value:comp.tools||0},{label:'Skills',value:comp.skills||0}]);
+ pie('pieAgent','pieAgentLegend',Object.entries(S.byAgent).map(([label,value])=>({label,value})));
+ let cum=0;const cumCost=S.requests.map(r=>cum+=r.cost);
+ line('line',[{label:'缓存%',values:S.requests.map(r=>r.cachePct||0)},{label:'TTFT',values:S.requests.map(r=>r.ttftMs)},
+  {label:'上下文%',values:S.requests.map(r=>r.contextPct||0)},{label:'费用累计',values:cumCost}]);
+ $('lineLegend').textContent='蓝 缓存% · 绿 TTFT · 黄 上下文% · 红 费用累计（压缩/换模型见事件）';
+ bars('bars',[...S.daily.slice(-30).map(d=>({label:d.date+' tok',value:d.tokens})),
+  ...Object.entries(S.byModelCount).map(([label,value])=>({label:label+' 次',value}))]);
+ $('barsLegend').textContent=S.daily.slice(-7).map(d=>`${d.date}: ${d.tokens} tok $${d.cost.toFixed(4)}`).join(' · ');
+ $('convs').innerHTML=S.conversations.map(c=>`<div class="conv ${c.id===selConv?'sel':''}" data-conv="${c.id}">
+  ${c.archived?'🗄':'🟢'} ${c.agent} · ${c.id} <span class="muted">${c.model||'—'} · ${c.requests} 请求 · $${c.cost.toFixed(4)} · 缓存 ${c.lastCachePct??'—'}%</span></div>`).join('')||'暂无对话';
+ $('convs').querySelectorAll('.conv').forEach(el=>el.onclick=()=>{selConv=selConv===el.dataset.conv?null:el.dataset.conv;refresh()});
+ $('models').innerHTML=S.models.map(m=>`<div class="model-row" draggable="true" data-model="${m.name}">
+  ${m.available?'🟢':'🔴'} <b>${m.name}</b> <span class="muted">${m.protocol} · 失败 ${m.health.failures}${m.circuitRemainingMs?' · 熔断 '+Math.ceil(m.circuitRemainingMs/1000)+'s':''}</span>
+  <label><input type="checkbox" data-toggle="${m.name}" ${m.enabled?'checked':''}>启用</label>
+  <button data-switch="${m.name}">手动切到此</button></div>`).join('')||'未配置模型';
+ $('models').querySelectorAll('[data-toggle]').forEach(el=>el.onchange=()=>post('/__panel/api/models/toggle',{name:el.dataset.toggle,enabled:el.checked}).then(refresh));
+ $('models').querySelectorAll('[data-switch]').forEach(el=>el.onclick=()=>post('/__panel/api/models/switch',{conversation:selConv||S.conversations[0]?.id,model:el.dataset.switch}).then(refresh));
+ let dragName=null;
+ $('models').querySelectorAll('.model-row').forEach(el=>{
+  el.ondragstart=()=>dragName=el.dataset.model;
+  el.ondragover=e=>e.preventDefault();
+  el.ondrop=()=>{const order=S.models.map(m=>m.name);order.splice(order.indexOf(dragName),1);
+   order.splice(order.indexOf(el.dataset.model),0,dragName);post('/__panel/api/models/order',{order}).then(refresh)};});
+ const featNames={failover:'自动换模型',concurrency:'并发控制',metrics:'指标',panel:'面板',prefixAudit:'前缀审计',outputLimit:'输出长度控制',
+  compression:'分级压缩',toolTrim:'工具结果裁剪',dynamicPostpone:'动态内容后置',toolSort:'工具排序',cacheAffinity:'缓存亲和键',
+  keepalive:'缓存保活',budget:'预算闸门',notifications:'异常通知',charts:'图表',statusline:'状态栏'};
+ $('features').innerHTML=Object.entries(S.features).map(([k,v])=>`<label><input type="checkbox" data-feat="${k}" ${v?'checked':''}>${featNames[k]||k}</label>`).join('');
+ $('features').querySelectorAll('[data-feat]').forEach(el=>el.onchange=()=>post('/__panel/api/config',{features:{[el.dataset.feat]:el.checked}}).then(refresh));
+ $('concGlobal').value=S.concurrency.global;$('maxOut').value=S.limits.maxOutputTokens;$('dailyBudget').value=S.budget.dailyLimit||'';
+ $('keepaliveInfo').textContent=S.keepaliveActive.length?'缓存保活中（正在花钱）: '+S.keepaliveActive.join(','):'';
+ $('privacyCats').innerHTML='敏感类别: '+Object.entries(S.privacyCategories).map(([k,v])=>
+  `<label><input type="checkbox" data-cat="${k}" ${v?'checked':''}>${{body:'对话正文',links:'链接',headers:'请求头',paths:'个人路径',costs:'费用'}[k]||k}</label>`).join('');
+ $('privacyCats').querySelectorAll('[data-cat]').forEach(el=>el.onchange=()=>post('/__panel/api/config',{privacyCategories:{[el.dataset.cat]:el.checked}}).then(refresh));
+ const f=$('reqFilter').value;const reqs=S.requests.filter(r=>!f||r.flags?.includes(f));
+ $('reqs').innerHTML='<tr><th>模型</th><th>Agent</th><th>状态</th><th>TTFT</th><th>TPS</th><th>缓存%</th><th>上下文%</th><th>费用</th><th>标记</th></tr>'+
+  reqs.slice(-20).reverse().map(r=>`<tr><td>${r.model}</td><td>${r.agent}</td><td class="${r.status<400?'ok':'bad'}">${r.status}</td><td>${r.ttftMs}ms</td><td>${r.tps??'—'}</td><td>${r.cachePct??'—'}</td><td>${r.contextPct??'—'}</td><td>$${r.cost}</td><td>${(r.flags||[]).join(',')}</td></tr>`).join('');
+ $('events').innerHTML=S.events.slice(-12).reverse().map(e=>`<div>${new Date(e.at).toLocaleTimeString()} ${e.type} ${e.from||e.model||''} ${e.to?'→ '+e.to:''} ${e.reason||''}</div>`).join('')||'无';
+ const pending=S.pendingConfirmations[0];
+ if(pending&&confirmId!==pending.id){confirmId=pending.id;
+  $('confirmText').textContent=`${pending.from} 失败（${pending.trigger}），切到 ${pending.to}？${pending.note||''}`;
+  $('confirmDlg').showModal();}
+}
+$('confirmYes').onclick=()=>{post('/__panel/api/confirm',{id:confirmId,approve:true});$('confirmDlg').close();confirmId=null;setTimeout(refresh,300)};
+$('confirmNo').onclick=()=>{post('/__panel/api/confirm',{id:confirmId,approve:false});$('confirmDlg').close();confirmId=null;setTimeout(refresh,300)};
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>post('/__panel/api/preset',{name:b.dataset.preset}).then(refresh));
+$('mode').onchange=()=>post('/__panel/api/config',{mode:$('mode').value}).then(refresh);
+$('privacy').onchange=()=>post('/__panel/api/config',{privacy:$('privacy').value}).then(refresh);
+$('range').onchange=refresh;$('reqFilter').onchange=refresh;
+$('savePolicy').onclick=()=>post('/__panel/api/config',{concurrency:{global:+$('concGlobal').value},
+ limits:{maxOutputTokens:+$('maxOut').value},budget:{dailyLimit:+$('dailyBudget').value||null}}).then(refresh);
+$('diagnose').onclick=async()=>{const d=await(await api('/__panel/api/diagnose')).json();
+ $('diagOut').textContent=d.checks.map(c=>(c.ok?'✔':'✘')+c.name+': '+c.detail).join(' · ')};
+$('wizardBtn').onclick=async()=>{const w=await post('/__panel/api/wizard',{});
+ $('wizardBody').textContent='探测到: '+Object.entries(w.detected).filter(([,v])=>v).map(([k])=>k).join(', ')||'未探测到已知 Agent';
+ $('wizardDlg').showModal()};
+document.querySelectorAll('[data-wpreset]').forEach(b=>b.onclick=()=>post('/__panel/api/wizard',{preset:b.dataset.wpreset}).then(refresh));
+$('wizardTest').onclick=async()=>{const w=await post('/__panel/api/wizard',{test:true});
+ $('wizardBody').textContent=w.test?w.test.checks.map(c=>(c.ok?'✔':'✘')+c.name).join(' · '):'未配置模型，无法测试'};
+$('exportReqs').onclick=()=>location.href='/__panel/api/export-requests?filter='+$('reqFilter').value+(token?'&token='+token:'');
+$('exportCfg').onclick=async()=>{const c=await(await api('/__panel/api/config/export')).json();
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));
+ a.download='agent-gateway-config.json';a.click()};
+$('importCfg').onchange=async e=>{const cfg=JSON.parse(await e.target.files[0].text());
+ const prev=await post('/__panel/api/config/import',{preview:true,config:cfg});
+ if(confirm('导入差异:\n'+prev.diff.map(d=>d.path).join('\n')+'\n确认应用？')){await post('/__panel/api/config/import',{config:cfg});refresh()}};
+$('purge').onclick=async()=>{if(!confirm('清除全部本地缓存、日志、调试记录和凭据引用？'))return;
+ const r=await post('/__panel/api/purge',{});$('cfgOut').textContent='已清理: '+JSON.stringify(r.report);refresh()};
+$('bell').onclick=()=>post('/__panel/api/notifications/read',{}).then(refresh);
+const CMDS=[['一键诊断',()=>$('diagnose').click()],['首次启动向导',()=>$('wizardBtn').click()],
+ ['省钱预设',()=>post('/__panel/api/preset',{name:'saver'}).then(refresh)],
+ ['均衡预设',()=>post('/__panel/api/preset',{name:'balanced'}).then(refresh)],
+ ['极速预设',()=>post('/__panel/api/preset',{name:'speed'}).then(refresh)],
+ ['导出配置',()=>$('exportCfg').click()],['导出请求明细',()=>$('exportReqs').click()],
+ ['一键清理 purge',()=>$('purge').click()],['刷新',refresh]];
+function renderPalette(q=''){$('paletteList').innerHTML=CMDS.filter(([n])=>n.includes(q))
+ .map(([n],i)=>`<div class="cmd" data-i="${CMDS.findIndex(c=>c[0]===n)}">${n}</div>`).join('');
+ $('paletteList').querySelectorAll('.cmd').forEach(el=>el.onclick=()=>{$('palette').style.display='none';CMDS[+el.dataset.i][1]()});}
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('palette').style.display='block';renderPalette();$('paletteInput').focus()}
+ if(e.key==='Escape')$('palette').style.display='none';
+ if(e.key>='1'&&e.key<='3'&&document.activeElement.tagName!=='INPUT')post('/__panel/api/preset',{name:['saver','balanced','speed'][+e.key-1]}).then(refresh);});
+$('paletteInput').oninput=e=>renderPalette(e.target.value);
+$('palette').onclick=e=>{if(e.target.id==='palette')$('palette').style.display='none'};
+refresh();setInterval(refresh,2000);
+</script></body></html>

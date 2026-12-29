@@ -1,0 +1,7 @@
+Third-party notices
+
+agent-gateway v0.1.0 has zero runtime dependencies and borrows no third-party
+code. Charts are hand-written Canvas. If future versions borrow open-source
+code, each project, author, license and repository URL will be listed here
+and in the README "Special Thanks" chapter, with original copyright notices
+preserved.

@@ -1,0 +1,78 @@
+{
+  "port": 57322,
+  "mode": "manual",
+  "preset": "balanced",
+  "privacy": "strict",
+  "features": {
+    "failover": true,
+    "concurrency": true,
+    "metrics": true,
+    "panel": true,
+    "prefixAudit": true,
+    "outputLimit": false,
+    "compression": false,
+    "toolTrim": false,
+    "dynamicPostpone": false,
+    "toolSort": false,
+    "cacheAffinity": false,
+    "keepalive": false,
+    "budget": false,
+    "notifications": true,
+    "charts": true,
+    "statusline": true
+  },
+  "concurrency": {
+    "global": 8,
+    "perModel": 4,
+    "perConversation": 2
+  },
+  "limits": {
+    "maxOutputTokens": 8192,
+    "reasoningEffortMax": "high",
+    "continuations": 3
+  },
+  "budget": {
+    "dailyLimit": null,
+    "perRequestLimit": null,
+    "onExceed": "downgrade"
+  },
+  "compression": {
+    "light": 0.6,
+    "summary": 0.8,
+    "full": 0.95,
+    "keepRecent": 8,
+    "toolResultMaxChars": 4000
+  },
+  "keepalive": {
+    "intervalMs": 240000,
+    "maxMinutes": 60,
+    "dailyCostCap": 0.5
+  },
+  "models": [
+    {
+      "name": "model-a",
+      "protocol": "responses",
+      "baseUrl": "https://provider-a.example/v1",
+      "apiKeyEnv": "PROVIDER_A_KEY",
+      "contextLimit": 1000000,
+      "price": {
+        "input": 1.0,
+        "cached": 0.1,
+        "output": 2.0
+      }
+    },
+    {
+      "name": "model-b",
+      "protocol": "chat",
+      "upstreamModel": "model-a",
+      "baseUrl": "https://provider-b.example/v1",
+      "apiKeyRef": "provider-b",
+      "contextLimit": 1000000,
+      "price": {
+        "input": 1.2,
+        "cached": 0.12,
+        "output": 2.4
+      }
+    }
+  ]
+}
