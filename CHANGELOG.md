@@ -1,5 +1,15 @@
 # Changelog / 更新日志
 
+## v0.8.7 — 2026-12-30
+
+- 新增全功能端到端实测 `tests/full-flow.test.mjs`（78 项，已加入 `npm test` 链）：本地 mock 上游模拟蚂蚁 MaaS（模型 `deepseek-v4.1-flash-1214`），虚构 DSH/Codex 配置样本，一个连续场景走完未接入锁定→发现/按软件分组→预览→确认接入 DSH+Codex→已接入/解锁→单价配置→Chat/Responses/Anthropic/Gemini/Ollama 入口与 `/v1/models`（流式+非流式）→透明转发头→上游/本地错误格式→监控墙 stats→费用对账→数据洞察→诊断/状态行→向导本地自检→提示词优化 analyze/apply-preview/确认应用→子对话拆分预览/导出/并行发送→审计默认关/手动开提醒/拦截确认/关回（只用 mock 样本）→28 个功能开关逐个切换+即时生效抽查→一键还原 Codex/DSH→还原到零重新锁定。真模型未调用、零真实额度、不测真审计
+- 实测发现并修复：① DSH（chat）与 Codex（responses）接入同一模型名时，第二个会覆盖第一个的上游协议——上游条目改为按「模型名+协议」并存，路由优先选与入站协议一致的条目，两边都保持原生透传；② `statusline`/`charts` 开关此前无实际效果——状态行接口关后 404，图表关后隐藏趋势图区与差额线；③ `metrics`+`softwareStats` 同关时费用对账拿不到 usage、费用静默变 0——billing/insights 开启时也收集 usage；④ `keepalive` 关后已排保活仍会继续发——关开关立即清除已排保活；⑤ `promptOptimizer`/`splitter` 关后分析/拆分接口仍可用——关后接口拒绝，analyze 不再附带拆分预览
+- 377 项自动化测试通过（原 299 项不回归 + 全流程 78 项）；README 测试数同步修正（英文版此前误写 284、中文版 275）
+
+- New full-flow end-to-end test `tests/full-flow.test.mjs` (78 tests, added to the `npm test` chain): a local mock upstream simulating Ant MaaS (model `deepseek-v4.1-flash-1214`) with fictional DSH/Codex config samples walks one continuous scenario — locked before connect → discovery/grouping by software → preview → confirm-connect DSH + Codex → connected/unlocked → pricing → Chat/Responses/Anthropic/Gemini/Ollama entrances and `/v1/models` (streaming + non-streaming) → transparent headers → upstream/local error shapes → monitor stats → billing reconciliation → insights → diagnostics/statusline → wizard local check → prompt optimizer analyze/apply-preview/confirm-apply → sub-conversation split preview/export/parallel send → audit off-by-default/manual remind/block-confirm/off again (mock samples only) → all 28 feature switches toggled one by one with instant-effect spot checks → one-click restore of Codex/DSH → re-lock at zero connections. No real model called, zero real quota, no real audit testing
+- Found by the full-flow run and fixed: (1) connecting DSH (chat) and Codex (responses) under the same model name overwrote the first app's upstream protocol — upstream entries are now keyed by model name + protocol and routing prefers the entry matching the inbound protocol, so both stay native pass-through; (2) the `statusline`/`charts` switches had no effect — the statusline endpoint now 404s when off and charts hide the trend area + diff line; (3) with `metrics` + `softwareStats` both off, billing silently lost usage and cost became 0 — usage is now also collected when billing/insights are on; (4) turning `keepalive` off left already-scheduled pings running — they are now cleared immediately; (5) optimizer/splitter APIs stayed usable with their switches off — they now refuse, and analyze no longer attaches a split preview
+- 377 automated tests passed (previous 299 unchanged + 78 full-flow); README test counts corrected (EN previously said 284, zh-CN 275)
+
 ## v0.8.6 — 2026-12-30
 
 - 修「点了接入这个没成功显示接入」：根因是预览在对话卡片下方很远、5 秒轮询因对话状态变化把预览清掉并禁用确认按钮，接入成功后又立刻跳到监控墙看不到结果。现接入页顶部有粘性反馈条：预览就绪（带确认接入按钮）、已接入 ✅（软件/模型、数据区已解锁、分组标已接入）、失败具体原因，都常驻可见；成功后停留在接入页显示结果，点「完成，进入监控墙」再走

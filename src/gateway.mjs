@@ -456,11 +456,17 @@ export function createGateway(cfg, deps = {}) {
     // An explicit change of local alias wins; otherwise preserve manual and
     // failover stickiness for this conversation, then user queue order.
     const preferred = conv.model && conv.requested === body.model ? conv.model : body.model;
-    if (preferred) candidates.sort((a, b) => (b.name === preferred) - (a.name === preferred));
+    // Same model name may exist per protocol (DSH chat + Codex responses):
+    // prefer the entry whose upstream protocol matches the inbound one so
+    // both stay native pass-through instead of converting.
+    if (preferred) candidates.sort((a, b) => ((b.name === preferred) - (a.name === preferred))
+      || (((b.protocol || 'chat') === inProto) - ((a.protocol || 'chat') === inProto)));
     // Target model for policy matching: the requested model if configured,
     // else the first candidate. Each vendor/model safety policy differs, so
     // the audit policy is resolved per target (model > provider > default).
-    const targetModel = cfg.models.find(m => m.name === body?.model || m.upstreamModel === body?.model) || candidates[0];
+    const targetModel = cfg.models.find(m => (m.name === body?.model || m.upstreamModel === body?.model)
+        && (m.protocol || 'chat') === inProto)
+      || cfg.models.find(m => m.name === body?.model || m.upstreamModel === body?.model) || candidates[0];
 
     // Prompt optimization + sub-conversation split detection (local rules,
     // suggestions only): analysis never rewrites the prompt unless the user
@@ -632,7 +638,11 @@ export function createGateway(cfg, deps = {}) {
             for await (const chunk of upRes) {
               if (firstByteAt === null) firstByteAt = Date.now();
               if (!res.write(chunk)) await once(res, 'drain');
-              if (cfg.features.metrics || cfg.features.softwareStats) metricChunks.push(chunk);
+              // Billing/insights also need usage: collecting only for
+              // metrics/softwareStats made cost silently 0 when both were
+              // off but billing stayed on.
+              if (cfg.features.metrics || cfg.features.softwareStats
+                || cfg.features.billing || cfg.features.insights) metricChunks.push(chunk);
             }
             if (metricChunks.length) {
               let buf = Buffer.concat(metricChunks);
@@ -771,6 +781,7 @@ export function createGateway(cfg, deps = {}) {
     if (!cfg.features.keepalive || state.keepalive.has(conv.id)) return;
     const startedAt = Date.now(); let spent = 0;
     const timer = setInterval(async () => {
+      if (!cfg.features.keepalive) { clearInterval(timer); state.keepalive.delete(conv.id); return; }
       if (Date.now() - startedAt > (cfg.keepalive.maxMinutes || 60) * 60000 || spent >= (cfg.keepalive.dailyCostCap ?? 0.5)) {
         clearInterval(timer); state.keepalive.delete(conv.id); return;
       }
@@ -801,7 +812,7 @@ export function createGateway(cfg, deps = {}) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.8.6', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.8.7', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
       connections: cfg.connections || [],
@@ -916,6 +927,7 @@ export function createGateway(cfg, deps = {}) {
         }
         if (url.pathname === '/__panel/api/stats') return sendJson(res, 200, stats(url.searchParams.get('range') || 'session', url.searchParams.get('conversation')));
         if (url.pathname === '/__panel/api/statusline') {
+          if (!cfg.features.statusline) return gatewayError(res, 404, 'statusline feature is off');
           const s = stats(); const last = s.requests[s.requests.length - 1];
           const line = last ? `${last.model} · cache ${last.cachePct ?? '—'}% · ctx ${last.contextPct ?? '—'}% · ${last.tps ?? '—'} tok/s` : 'agent-gateway · idle';
           res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }); return res.end(line);
@@ -940,6 +952,12 @@ export function createGateway(cfg, deps = {}) {
             const merged = deepMerge(cfg, redactConfig(payload));
             Object.assign(cfg, merged); delete cfg.preset;
             semGlobal.limit = cfg.concurrency.global;
+            // Turning keepalive off stops already-scheduled pings at once,
+            // not at the next interval (they cost quota).
+            if (!cfg.features.keepalive && state.keepalive.size) {
+              for (const k of state.keepalive.values()) clearInterval(k.timer);
+              state.keepalive.clear();
+            }
             if (cfg.privacy === 'debug' && !state.debugUntil) state.debugUntil = Date.now() + (cfg.debugMinutes || 60) * 60000;
             saveConfig(cfg);
             return sendJson(res, 200, { ok: true });
@@ -1001,9 +1019,12 @@ export function createGateway(cfg, deps = {}) {
             return sendJson(res, 200, { ok: !!pending });
           }
           if (url.pathname === '/__panel/api/optimize/analyze') {
+            if (!cfg.features.promptOptimizer) return sendJson(res, 200, { ok: false, error: 'prompt optimizer feature is off' });
             const price = cfg.models[0]?.price ? { input: cfg.models[0].price.input, ratio: cfg.models[0].ratio ?? cfg.models[0].price.ratio ?? 1 } : undefined;
             const analysis = analyzePrompt(String(payload.text || ''), { type: payload.type || undefined, price });
-            const splitMode = detectSplitMode({ messages: payload.messages, text: String(payload.text || '') });
+            const splitMode = cfg.features.splitter
+              ? detectSplitMode({ messages: payload.messages, text: String(payload.text || '') })
+              : { mode: 'none' };
             const preview = splitMode.mode === 'none' ? null
               : splitPreview({ messages: payload.messages, text: String(payload.text || '') }, { type: analysis.type === 'code' ? 'code' : 'text' });
             return sendJson(res, 200, { ok: true, analysis, splitMode, preview,
@@ -1011,14 +1032,17 @@ export function createGateway(cfg, deps = {}) {
                 division: parseOrcaDivision(String(payload.text || '')) }) : null });
           }
           if (url.pathname === '/__panel/api/optimize/apply-preview') {
+            if (!cfg.features.promptOptimizer) return sendJson(res, 200, { ok: false, error: 'prompt optimizer feature is off' });
             return sendJson(res, 200, { ok: true, ...applyOptimization(String(payload.text || '')) });
           }
           if (url.pathname === '/__panel/api/optimize/confirm-apply') {
+            if (!cfg.features.promptOptimizer) return sendJson(res, 200, { ok: false, error: 'prompt optimizer feature is off' });
             cfg.optimizer = { ...(cfg.optimizer || {}), apply: payload.apply === true };
             saveConfig(cfg);
             return sendJson(res, 200, { ok: true, apply: cfg.optimizer.apply });
           }
           if (url.pathname === '/__panel/api/split/preview') {
+            if (!cfg.features.splitter) return sendJson(res, 200, { ok: false, error: 'splitter feature is off' });
             const input = { messages: payload.messages, text: String(payload.text || '') };
             const preview = splitPreview(input, { type: payload.type, sharedPrefix: payload.sharedPrefix });
             return sendJson(res, 200, { ok: true, mode: detectSplitMode(input), preview,
@@ -1026,6 +1050,7 @@ export function createGateway(cfg, deps = {}) {
                 division: parseOrcaDivision(String(payload.text || '')) }) });
           }
           if (url.pathname === '/__panel/api/split/confirm') {
+            if (!cfg.features.splitter) return sendJson(res, 200, { ok: false, error: 'splitter feature is off' });
             const preview = payload.preview || splitPreview({ messages: payload.messages, text: String(payload.text || '') }, { type: payload.type });
             const model = cfg.models.find(m => m.name === payload.model) || cfg.models[0];
             const requests = buildSubtaskRequests(preview, { model: model?.name });

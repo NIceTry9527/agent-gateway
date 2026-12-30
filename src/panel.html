@@ -1143,6 +1143,10 @@ async function refresh(){S=await(await api('/__panel/api/stats?range='+$('range'
   [t('ringQuota'),quotaPct==null?'—':quotaPct+'%',quota0?.low?'bad':'',thr(quotaPct,'var(--pink)')]];
  $('kpis').innerHTML=tiles.map(([k,v,cls,extra])=>`<div class="card"><div class="k">${k}</div><div class="v ${cls}" title="${v}">${v}</div>${extra&&extra.startsWith('<')?extra:`<div class="meta">${extra||''}</div>`}</div>`).join('');
  renderRings(last,cacheV,rpmV,rpmLim,quota0,quotaPct);
+ /* charts switch: off = numbers only, hide trend-chart area + diff line */
+ const chartsOn=S.features.charts!==false;
+ document.querySelector('.overview-charts').style.display=chartsOn?'':'none';
+ $('diffLine').style.display=chartsOn?'':'none';
  const agg=S.conversations.reduce((a,c)=>({input:a.input+c.input,cached:a.cached+c.cached,output:a.output+c.output}),{input:0,cached:0,output:0});
  pie('pieTokens','pieTokensLegend',[{label:t('tokUncached'),value:Math.max(0,agg.input-agg.cached)},{label:t('tokCached'),value:agg.cached},{label:t('tokOutput'),value:agg.output},
   {label:t('tokReasoning'),value:S.requests.reduce((s,r)=>s+(r.reasoning||0),0)}]);

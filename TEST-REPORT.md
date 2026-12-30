@@ -1,12 +1,48 @@
-# agent-gateway v0.8.6 测试报告
+# agent-gateway v0.8.7 测试报告
 
 日期：2026-12-30。环境：Linux，Node（零运行时依赖）。全部 mock 上游，零真实额度，未调用其他模型。
 
 ## 结果
 
-`npm test`：**299 项全部通过，0 失败**（v0.8.6 新增接入反馈/防下滑 8 项；v0.8.5 新增对话归类修复 7 项；v0.8.4 新增接入页折叠/DSH 捕捉/unknown 归类 9 项；v0.8.3 新增接入页按软件分组 7 项；v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
+`npm test`：**377 项全部通过，0 失败**（v0.8.7 新增全功能端到端实测 78 项，见下节；v0.8.6 新增接入反馈/防下滑 8 项；v0.8.5 新增对话归类修复 7 项；v0.8.4 新增接入页折叠/DSH 捕捉/unknown 归类 9 项；v0.8.3 新增接入页按软件分组 7 项；v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
 
-覆盖：
+## v0.8.7 全功能实测（tests/full-flow.test.mjs，78 项）
+
+**Mock 说明**：上游为本地 mock，模拟蚂蚁 MaaS 供应商、模型名 `deepseek-v4.1-flash-1214`（回环 127.0.0.1 随机端口，固定 usage 输入 1000/缓存 400/输出 100、上游 cost 0.00242）；DSH/Codex 为虚构配置样本（临时 home：DSH `.dsh-beta` providers.json + session-index、Codex `config.toml` wire_api=responses + session_index，进程列表虚构）。**真模型未调用、零真实额度、不测真审计**（审计只用 mock 自定义词样本，默认关）；未改任何真实软件配置，未部署、未推送。
+
+一个连续场景从接入到测试结束全过，清单与结果（全部通过）：
+
+- 未接入锁定：stats.connected=false、数据页签 disabled、锁定提示；面板 7 分区顺序、接入页 5 个折叠区默认收起、粘性反馈条存在
+- 接入发现：DSH/Codex 正在跑、自动选中 DSH、现有供应商（ant-maas-mock）/模型/协议（chat/responses）读出、对话标题只读、样本密钥不出现在结果里
+- 按软件分组：抽出面板 groupWizardActive 实跑，DSH/Codex 各成组、正在跑计数、未接入状态、无 unknown 组
+- 预览 DSH：文件/字段/from=mock 上游/to=网关地址/上游保留原供应商/还原值，预览不写文件；无 confirm 的 apply 被拒
+- 确认接入 DSH：只改 baseUrl（其余字节不变）、连接记录、stats.connected=true 解锁；确认接入 Codex：TOML 只改 base_url，同模型 chat+responses 两条上游并存
+- 已接入状态：discover 两条记录、分组标已接入、重复接入报 alreadyConnected
+- 单价/额度配置（面板 config）：输入 2/缓存 0.5/输出 8（$/1M）、额度 10，stats 可见且连接记录不丢
+- `/v1/models`：列表去重为一个模型、单查 200、未知模型 OpenAI 式 404
+- OpenAI Chat 非流式+流式（SSE 分片/usage/[DONE]）；Responses 非流式+流式（原生 responses 上游、delta/completed）；Anthropic 非流式+流式（转换、message_start/text_delta/message_stop）；Gemini generateContent+streamGenerateContent SSE（usageMetadata）；Ollama /api/chat 非流式+NDJSON 流式、/api/generate
+- 透明转发头：上游收到原 UA/自定义头/原 Authorization，无 x-forwarded-*/via/x-gateway*/x-panel-token；响应保留上游自定义头、剥除 via/x-forwarded-for
+- 错误格式：上游 400 状态/正文/x-request-id 原样；本地非法 JSON 为 OpenAI 式（Chat）/Anthropic 式（Messages）、未知路由 404，均不暴露网关字样
+- 监控墙 stats：请求≥10、对话≥3、byModel 计数/费用、todayCost、byAgent（dsh/codex）、bySoftware、activeClients、日数据、缓存率 40%、瀑布字段
+- 费用对账：理论费用 0.0022（输入 0.0012+缓存 0.0002+输出 0.0008）、实际 0.00242、差额 +0.00022/+10%、汇总样本与偏差率、额度剩余、RPM/TPM、手动录入实际扣费回算；全部标注「仅供参考」
+- 数据洞察：缓存节省>0/缓存率 40%、延迟 P50、错误画像（ok 与 http4xx）、上下文健康（128000 上限）、费用预测与对话排行、模型对比行
+- 一键诊断、状态行（含模型名与 cache）；向导本地自检内置 mock 全入口（Models/Chat/Responses/Anthropic/Gemini/Ollama chat+generate）通过且不触碰供应商 mock
+- 提示词优化：analyze（code 类型/评分/问题/splitMode）、apply-preview（去重 diff/原文可逆）、确认应用开后后续请求去重、关后恢复原文
+- 子对话拆分：preview 直接拆子任务≥3、confirm 导出不发送、确认后并行发送到 mock 全部 done 并汇总、stats 记录结果
+- 审计预检（mock 样本）：默认关不扫描（mock 密钥由独立脱敏层脱敏、审计命中 0）；手动开后自定义词提醒命中放行并记录；改拦截档后命中待确认、批准前不发上游、面板批准后放行；关回后同样本不再命中
+- 功能开关：28 个与 stats.features 一一对应，逐个翻转即时反映且可恢复（28 项）；即时生效抽查：modelList/gemini/ollama 关后 404、billing/insights/softwareStats 关后 stats 对应区为空、localCheck 关后自检不可用、panel 关后面板页 404（API 仍可开回）、statusline 关后 404、promptOptimizer/splitter 关后接口拒绝、metrics+softwareStats 同关对账仍有 usage、keepalive 关后已排保活立即清除、charts 开关门控面板图表渲染（HTML 断言）
+- 一键还原：先还原 Codex（文件与样本原文一致、仍已接入），再还原 DSH（文件一致、连接归零、stats/discover connected=false 重新锁定、分组回未接入）
+
+**实测发现的问题与修复**（问题 / 根因 / 修复）：
+
+1. DSH 与 Codex 同模型名接入互相覆盖协议 / 上游条目只按模型名 upsert，Codex（responses）接入覆盖 DSH（chat）条目，DSH 流量被迫转换、上游只支持一种协议时还会断 / 条目按「模型名+协议」并存，路由与审计目标模型优先选与入站协议一致的条目
+2. statusline、charts 开关无实际效果 / 状态行接口未查开关，面板渲染未查 charts / 接口关后 404；面板关后隐藏趋势图区与差额线（只剩数字，与开关说明一致）
+3. metrics+softwareStats 同关时费用静默变 0 / 透传路径只为 metrics/softwareStats 收集 usage，billing 开着也拿不到 / billing 或 insights 开启时同样收集 usage
+4. keepalive 关后已排保活继续发（花额度）/ 定时器回调不查开关、关开关不清已排任务 / 关开关立即清除全部已排保活，回调再查一次开关
+5. promptOptimizer/splitter 关后接口仍可用 / analyze/apply-preview/confirm-apply/split preview/confirm 未查开关 / 关后接口拒绝（ok:false），analyze 不再附带拆分预览
+6. README 测试数过期（英文 284、中文 275，实际 299）/ 历次版本未同步 / 同步为 377 并补全流程说明
+
+覆盖（既有 299 项，v0.8.7 不回归）：
 - 透明透传：SSE 原样、请求体未改、UA 未改、无追踪头
 - 协议转换：Anthropic↔Chat↔Responses 工具调用/结果/系统往返，流式事件转换，Anthropic 入口→Chat 上游、Chat 入口→Anthropic 上游实测
 - 换模型：429 自动切换、熔断打开与冷却、手动模式弹窗确认后切换

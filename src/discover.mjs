@@ -548,7 +548,11 @@ export function writeConfigField(change, next) {
 export function upsertUpstreamModel(cfg, upstream) {
   if (!upstream?.name || !isHttpUrl(upstream.baseUrl)) return { ok: false, error: 'upstream model and base URL required' };
   cfg.models ??= [];
-  let m = cfg.models.find(x => x.name === upstream.name);
+  // Keyed by name + protocol: DSH (chat) and Codex (responses) commonly
+  // connect the same model name; the second connect must not overwrite
+  // the first app's upstream protocol and force it through conversion.
+  const protocol = upstream.protocol || 'chat';
+  let m = cfg.models.find(x => x.name === upstream.name && (x.protocol || 'chat') === protocol);
   if (!m) { m = { name: upstream.name }; cfg.models.push(m); }
   m.upstreamModel = upstream.upstreamModel || upstream.name;
   m.protocol = upstream.protocol || 'chat';
