@@ -1271,6 +1271,19 @@ function wizardSelectAppConv(appId,conversationId,manual){
    shows software name, running count and connection status, and folds. */
 let wizardGroupCollapsed={};
 function groupWizardActive(list){
+ /* v0.8.5: title prefix (DSH · / Codex · ...) is the owning software;
+    correct any stale appId before grouping so DSH threads never land
+    in the Codex group. Mutates the item so select/connect follow too. */
+ const prefixApps=[['dsh','DeepSeek Harness (DSH)',/^(?:DSH|DeepSeek[-_ ]?Harness)\s*[·・|]/i],
+  ['codex','Codex',/^Codex\s*[·・|]/i],['orca','Orca',/^Orca\s*[·・|]/i],
+  ['claude-code','Claude Code',/^Claude[-_ ]?Code\s*[·・|]/i],
+  ['gemini-cli','Gemini CLI',/^Gemini[-_ ]?CLI\s*[·・|]/i],
+  ['chatbox','Chatbox',/^Chatbox\s*[·・|]/i],
+  ['cherry-studio','Cherry Studio',/^Cherry[-_ ]?Studio\s*[·・|]/i],
+  ['cursor','Cursor',/^Cursor\s*[·・|]/i],['continue','Continue (IDE)',/^Continue\s*[·・|]/i],
+  ['obsidian','Obsidian',/^Obsidian\s*[·・|]/i]];
+ for(const c of list){const hit=prefixApps.find(([, ,re])=>re.test(String(c.title||'').trim()));
+  if(hit){c.appId=hit[0];c.appName=hit[1]}}
  const groups=new Map();
  list.forEach((c,i)=>{
   const unclassified=!c.appId&&(!c.appName||/^(unknown|gateway|gateway-live|other)$/i.test(c.appName));

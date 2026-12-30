@@ -153,7 +153,7 @@ await acheck('gateway: Orca 会话按工作区/标签抓取, stats 分工视图'
   await post('/v1/chat/completions', { model: 'mock', messages: [{ role: 'user', content: '汇总进度' }] },
     { 'x-orca-workspace': 'RUST STUDIO ONE', 'x-orca-session': encodeURIComponent('经理肥鱼'), 'x-orca-role': encodeURIComponent('经理') });
   const s = await (await fetch(`http://127.0.0.1:${port}/__panel/api/stats`)).json();
-  assert.equal(s.version, '0.8.4');
+  assert.equal(s.version, '0.8.5');
   assert.equal(s.orca.workspaces.length, 1);
   assert.equal(s.orca.workspaces[0].workspace, 'RUST STUDIO ONE');
   assert.equal(s.orca.workspaces[0].manager.name, '经理肥鱼');

@@ -1,5 +1,17 @@
 # Changelog / 更新日志
 
+## v0.8.5 — 2026-12-30
+
+- 修对话归类 bug：标题带「DSH ·」前缀的对话此前被归到 Codex 分组、自动选中也说 Codex。归类改为以索引来源软件为准（.dsh-beta 来源=DSH、.codex 来源=Codex），标题前缀（DSH·/Codex· 等）作为强信号校正，误放进其他软件索引的对话会被搬回自己软件的分组
+- 模型匹配归类只用于无来源的网关实时请求，不能覆盖已有索引来源/标题前缀；自动选中优先索引来源的正在跑对话，不被模型匹配的实时请求抢走
+- 自动选中正在跑的 DSH 对话时，软件选择同步切到 DSH、供应商配置读 DSH 的（DSH 进程没被枚举到时也会按对话归属推断正在运行并出现 DSH 分组）；面板分组同样按标题前缀兜底校正，点选/接入跟随校正后的软件
+- 291 项自动化测试通过（新增归类回归 7 项）
+
+- Conversation classification fix: threads titled "DSH · ..." were grouped under Codex and auto-select said Codex. Classification now follows the index source software (.dsh-beta = DSH, .codex = Codex), with the title prefix (DSH·/Codex· etc.) as a strong correcting signal; mis-filed threads are moved back to their own software's group
+- Model-match classification is only for sourceless live gateway requests and never overrides an index source or title prefix; auto-select prefers an index-sourced running conversation over a model-matched live request
+- When the running DSH conversation is auto-selected, the software picker switches to DSH and the provider profile is read from DSH config (DSH is promoted to running by conversation ownership even if its process was not enumerated); panel grouping applies the same title-prefix correction so select/connect follow the corrected software
+- 291 automated tests passed (7 new classification regression tests)
+
 ## v0.8.4 — 2026-12-30
 
 - 接入页下半部分收起：已接入记录/还原、手动接入、复制接入配置、换第三方供应商、说明与本地自检改为默认折叠的分区（标题清晰，点开展开）；首屏只留自动识别、按软件分组的对话、供应商/对话选择与预览/确认接入

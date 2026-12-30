@@ -89,6 +89,39 @@ export const KNOWN_APPS = [
 ];
 export const appById = id => KNOWN_APPS.find(a => a.id === id) || null;
 
+// v0.8.5 classification fix: a conversation belongs to the software whose
+// index it came from (.dsh-beta -> DSH, .codex -> Codex). A title prefix
+// like "DSH · ..." / "Codex · ..." (copied/synced threads carry their
+// origin software as a prefix) is a strong signal that corrects the
+// index source. Model matching must never override either signal; it is
+// only for sourceless live gateway requests.
+const TITLE_PREFIX_APPS = [
+  ['dsh', /^(?:DSH|DeepSeek[-_ ]?Harness)\s*[·・|]/i],
+  ['codex', /^Codex\s*[·・|]/i],
+  ['orca', /^Orca\s*[·・|]/i],
+  ['claude-code', /^Claude[-_ ]?Code\s*[·・|]/i],
+  ['gemini-cli', /^Gemini[-_ ]?CLI\s*[·・|]/i],
+  ['chatbox', /^Chatbox\s*[·・|]/i],
+  ['cherry-studio', /^Cherry[-_ ]?Studio\s*[·・|]/i],
+  ['cursor', /^Cursor\s*[·・|]/i],
+  ['continue', /^Continue\s*[·・|]/i],
+  ['obsidian', /^Obsidian\s*[·・|]/i],
+];
+export function titlePrefixAppId(title) {
+  const t = String(title || '').trim();
+  const hit = TITLE_PREFIX_APPS.find(([, re]) => re.test(t));
+  return hit ? hit[0] : null;
+}
+// Effective owning app for a conversation: title prefix first, then the
+// index source app, then any appId already attached. Returns null when
+// the conversation has no source at all (live gateway request).
+export function conversationAppId(conv, fallbackAppId = null) {
+  return titlePrefixAppId(conv?.title)
+    || (appById(conv?.sourceApp) ? conv.sourceApp : null)
+    || (appById(conv?.appId) ? conv.appId : null)
+    || (appById(fallbackAppId) ? fallbackAppId : null);
+}
+
 // ---------- process listing (mockable) ----------
 export function parseWindowsProcesses(text) {
   const t = String(text || '').trim();
@@ -363,7 +396,7 @@ export function readConversationTitles(app, home, limit = 50) {
       if (!title) continue;
       const updatedAt = j.updated_at || j.updatedAt || j.last_at || j.lastAt
         || j.last_message_at || j.lastMessageAt || j.timestamp || null;
-      out.push({ id: clean(j.id || j.thread_id || j.session_id || title, 80), title,
+      out.push({ id: clean(j.id || j.thread_id || j.session_id || title, 80), title, sourceApp: app.id,
         updatedAt, updatedMs: parseTimeMs(updatedAt), indexMtimeMs: mtimeMs,
         status: clean(j.status || j.state || (j.running ? 'running' : '') || (j.active ? 'active' : ''), 40) || null });
     }
@@ -401,9 +434,13 @@ export function activeConversationsFromApps(apps, { now = Date.now() } = {}) {
     for (const conv of app.conversations || []) {
       const c = classifyConversationActivity(conv,
         { now, windowTitle: app.windowTitle || '', appRunning: app.running !== false });
-      out.push({ appId: app.id, appName: app.name, conversationId: c.id, title: c.title,
+      const effId = conversationAppId(c, app.id);
+      const effApp = appById(effId);
+      out.push({ appId: effId, appName: effApp?.name || app.name, conversationId: c.id, title: c.title,
         updatedAt: c.updatedAt, updatedMs: c.updatedMs, ageMs: c.ageMs,
-        state: c.state, running: c.running, reason: c.reason, source: 'index' });
+        state: c.state, running: c.running, reason: c.reason, source: 'index',
+        sourceApp: c.sourceApp || app.id,
+        classifiedBy: titlePrefixAppId(c.title) ? 'title-prefix' : 'index-source' });
     }
   }
   const rank = { running: 0, recent: 1, idle: 2 };
@@ -546,6 +583,12 @@ export function restoreConnection(cfg, connectionId) {
 // profile-model match among detected apps, else a clearly-labelled
 // gateway-live group.
 export function classifyLiveApp(conv, apps = []) {
+  // Existing source wins: title prefix, then index/app source. Model
+  // matching below is only for sourceless live gateway requests and must
+  // never steal a conversation that already belongs to a software.
+  const sourced = conversationAppId(conv);
+  if (sourced) return { appId: sourced, appName: appById(sourced).name,
+    via: titlePrefixAppId(conv?.title) ? 'title-prefix' : 'source' };
   const hint = `${conv?.agent || ''} ${conv?.client || ''} ${conv?.software || ''}`;
   const byHint = KNOWN_APPS.find(a => a.id === String(conv?.agent || '').toLowerCase()
     || (hint.trim() && a.process.test(hint)));
@@ -599,6 +642,51 @@ export async function discoverApps({ home, platform = process.platform, execFile
     runningApps.push(app);
     return false;
   });
+  // v0.8.5 re-home mis-filed conversations: e.g. "DSH · ..." threads
+  // sitting in the Codex index belong to DSH, not Codex. Move them to
+  // their real software entry (creating/promoting it when the software
+  // itself was not process-detected) so grouping, auto-select and the
+  // provider profile all follow the conversation's own software.
+  {
+    const byId = new Map([...runningApps, ...installedApps].map(a => [a.id, a]));
+    const ensureApp = id => {
+      let entry = byId.get(id);
+      if (!entry) {
+        const app = appById(id);
+        entry = enrich({ id: app.id, name: app.name, category: app.category,
+          protocol: app.protocol, pids: [], windowTitle: '' });
+        entry.conversations = [];
+        byId.set(id, entry); installedApps.push(entry);
+      }
+      return entry;
+    };
+    for (const entry of [...runningApps, ...installedApps]) {
+      const stay = [];
+      for (const conv of entry.conversations || []) {
+        const effId = conversationAppId(conv, entry.id);
+        if (effId === entry.id) { stay.push(conv); continue; }
+        const target = ensureApp(effId);
+        if (!target.conversations.some(c => c.id === conv.id && c.title === conv.title))
+          target.conversations.push(conv);
+      }
+      entry.conversations = stay;
+    }
+    // A re-homed running/recent conversation means its software is in
+    // use even if no process matched: promote it to running (inferred)
+    // and re-classify activity against its own window title.
+    for (let i = installedApps.length - 1; i >= 0; i--) {
+      const entry = installedApps[i];
+      const classified = entry.conversations.map(c => classifyConversationActivity(c,
+        { now, windowTitle: entry.windowTitle || '', appRunning: true }));
+      if (!classified.some(c => c.state === 'running' || c.state === 'recent')) continue;
+      entry.conversations = classified;
+      entry.running = true; entry.inferred = true;
+      installedApps.splice(i, 1); runningApps.push(entry);
+    }
+    for (const entry of runningApps)
+      entry.conversations = entry.conversations.map(c => classifyConversationActivity(c,
+        { now, windowTitle: entry.windowTitle || '', appRunning: true }));
+  }
   const activeConversations = activeConversationsFromApps(runningApps, { now });
   const runningConversations = activeConversations.filter(c => c.running);
   const autoConv = runningConversations[0] || activeConversations.find(c => c.state === 'recent') || null;

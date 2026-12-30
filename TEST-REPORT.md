@@ -1,10 +1,10 @@
-# agent-gateway v0.8.4 测试报告
+# agent-gateway v0.8.5 测试报告
 
 日期：2026-12-30。环境：Linux，Node（零运行时依赖）。全部 mock 上游，零真实额度，未调用其他模型。
 
 ## 结果
 
-`npm test`：**284 项全部通过，0 失败**（v0.8.4 新增接入页折叠/DSH 捕捉/unknown 归类 9 项；v0.8.3 新增接入页按软件分组 7 项；v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
+`npm test`：**291 项全部通过，0 失败**（v0.8.5 新增对话归类修复 7 项；v0.8.4 新增接入页折叠/DSH 捕捉/unknown 归类 9 项；v0.8.3 新增接入页按软件分组 7 项；v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
 
 覆盖：
 - 透明透传：SSE 原样、请求体未改、UA 未改、无追踪头
@@ -62,3 +62,4 @@
 - 接入页按软件分组（v0.8.3，tests/panel-groups.test.mjs 7 项）：app-group 组容器/组头/组体网格样式与折叠隐藏；组头软件名+正在跑数量+总数+接入状态+运行标签；aria-expanded 折叠、wizardGroupCollapsed 跨轮询保留、自动跟随展开目标组；自动跟随/多对话/data-active 与 data-connect-active 原索引/接入按钮保留；双语分组文案齐全；行为测试从 panel.html 抽出 groupWizardActive 实跑（DSH/Codex/Orca 归组、正在跑多的组排前、接入状态、原索引保留、无 appId 网关实时对话单独成组）。面板 JS 语法校验通过；真机面板点选待上机确认。
 
 - 接入页折叠与 DSH 捕捉（v0.8.4，tests/connect-fold-dsh.test.mjs 9 项）：下半部分 5 个 details 折叠区默认无 open、标题双语、首屏只留自动识别/分组/预览确认而手动/复制/换供应商/说明/已接入均在折叠内；Windows 进程命令行样本（node dsh-app、Electron .dsh-beta、Edge --app 标题 DeepSeek Harness）认出 DSH 且命令行不出现在结果、Orca 标题含 DSH 不误报；刚打开 DSH 进程标题缺失时新鲜 profiles/app 索引+通用宿主推断正在运行、DSH 分组出现并自动选中，进程直认不标推断；classifyLiveApp 按 agent/client/唯一模型归类、归不了标 gateway-live、面板双语标签、agentOf 认 DSH/Chatbox 提示；网关 API 实时 unknown 对话按模型归到 DSH 且无 unknown 组、自动选中跟随；版本 0.8.4。全部 mock（虚构进程+临时 home），Windows 真机 DSH 窗口/索引实际结构待上机确认。
+- 对话归类修复（v0.8.5，tests/connect-classify.test.mjs 7 项）：标题前缀强信号（DSH·/Codex·/DeepSeek Harness· 识别、普通标题不误判）；归类优先级标题前缀 > 索引来源 > 已有 appId、模型匹配不覆盖来源且只用于无来源实时请求；activeConversations 中 Codex 索引里的 DSH 对话归 DSH 组；截图回归（DSH 对话在 Codex session_index、Codex 进程在跑而 DSH 未枚举到）——DSH 对话不进 Codex 组、自动选中 DSH·问候、DSH 条目推断正在运行且供应商配置读 DSH、对话移出 Codex 列表；网关 API 模型匹配实时请求不抢索引来源 DSH 自动选中；面板 groupWizardActive 按标题前缀兜底校正且点选/接入跟随；版本 0.8.5。全部 mock（虚构索引+临时 home）。

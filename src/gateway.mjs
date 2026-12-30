@@ -801,7 +801,7 @@ export function createGateway(cfg, deps = {}) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.8.4', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.8.5', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
       connections: cfg.connections || [],
@@ -1073,7 +1073,7 @@ export function createGateway(cfg, deps = {}) {
                   title: c.id, updatedAt: c.lastAt, updatedMs: c.lastAt, ageMs: now - c.lastAt,
                   state: state.running > 0 || now - c.lastAt <= 5 * 60000 ? 'running' : 'recent',
                   running: state.running > 0 || now - c.lastAt <= 5 * 60000,
-                  reason: 'gateway-live', source: 'gateway', model: c.model || null, requests: c.requests }; })
+                  reason: 'gateway-live', source: 'gateway', classifiedBy: cls.via, model: c.model || null, requests: c.requests }; })
                 .sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0));
               const merged = [...live.filter(c => c.running),
                 ...(d.activeConversations || []), ...live.filter(c => !c.running)];
@@ -1081,7 +1081,14 @@ export function createGateway(cfg, deps = {}) {
               const activeConversations = merged.filter(c => {
                 const k = (c.appId || c.appName) + '|' + String(c.title || c.conversationId).toLowerCase();
                 return seenConv.has(k) ? false : seenConv.add(k); });
-              const autoLive = activeConversations.find(c => c.running && c.appId)
+              // v0.8.5: an index-sourced running conversation (its own
+              // software's index / title prefix) outranks a live request
+              // classified only by model match, so auto-select follows
+              // the real software (e.g. DSH) instead of the model owner.
+              const autoLive = activeConversations.find(c => c.running && c.appId && c.source === 'index')
+                || activeConversations.find(c => c.running && c.appId && c.classifiedBy !== 'model')
+                || activeConversations.find(c => c.running && c.appId)
+                || activeConversations.find(c => c.state === 'recent' && c.appId && c.source === 'index')
                 || activeConversations.find(c => c.state === 'recent' && c.appId) || null;
               return sendJson(res, 200, { ok: true, ...d, activeConversations,
                 autoSelectConversation: autoLive
