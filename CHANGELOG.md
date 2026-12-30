@@ -1,5 +1,15 @@
 # Changelog / 更新日志
 
+## v0.8.9 — 2026-12-30
+
+- 修真机 DSH profiles 爆炸（2916 个）：此前递归扫整个 `~/.dsh-beta`，backups/历史副本/插件目录里的每份 cordis 副本都被重复解析，跨文件同供应商也不去重。现 DSH 只读当前 `profiles/{app,acp}/` 下的主配置（`cordis.patch.yml`、`cordis.yml`、`settings.*`、`config.*`、`providers.*`，不递归），跳过 backups/history/archive/snapshot 目录与 `*.bak`/`*.backup` 等备份文件（所有软件一致），`.dsh` 与 `.dsh-beta` 同一文件按真实路径去重
+- profile 按「供应商+baseURL+模型」跨文件去重（app/acp/settings 里的同一供应商只剩一个，保留当前使用那份），每软件上限 50 个；`defaultProvider`/`selectedProvider` 等标记的当前供应商排第一（其次 profiles/app 的 cordis.patch）；discover 响应体积受控（configFiles ≤60、activeConversations ≤100）
+- 394 项自动化测试通过（原 386 不回归 + 新增 backups 爆炸样本 8 项：120 份 backups + 120 份历史副本 + *.bak + 双根重复，profiles ≤5、discover <60KB）
+
+- Fix real-device DSH profile explosion (2916 profiles): discovery used to recurse the whole `~/.dsh-beta`, re-parsing every backup/history/plugin copy of the cordis config and keeping cross-file duplicates. DSH now reads only current main config directly under `profiles/{app,acp}/` (`cordis.patch.yml`, `cordis.yml`, `settings.*`, `config.*`, `providers.*`, no recursion), backup/history/archive/snapshot dirs and `*.bak`/`*.backup` files are skipped for every app, and `.dsh` vs `.dsh-beta` copies of the same file dedupe by real path
+- Profiles dedupe across files by provider + baseURL + model (one entry per provider, keeping the in-use copy), capped at 50 per app; the provider named by `defaultProvider`/`selectedProvider` ranks first (then profiles/app cordis.patch); discover payload is bounded (configFiles ≤60, activeConversations ≤100)
+- 394 automated tests passed (previous 386 unchanged + 8 new backup-explosion tests: 120 backups + 120 history copies + *.bak + dual-root duplicates, profiles ≤5, discover <60KB)
+
 ## v0.8.8 — 2026-12-30
 
 - 修真机发现的问题：DSH 供应商配置读不到（discover 显示 dsh profiles 0、自动选中 Codex）。根因一：DSH 真实配置在 `~/.dsh-beta/profiles/{app,acp}/cordis.patch.yml`（及 `cordis.yml`、`settings.json|yaml`），文件名过滤不含 cordis，整文件被丢弃；现覆盖这些路径，YAML 解析支持嵌套 `providers: { omini: { baseURL, models: [...] } }`、模型在 baseURL 前/后、`defaultModel` 兜底、同文件多供应商（omini/agent-gateway）各成 profile 且接入/还原只改所选供应商那一行（按同名键出现次序定位，还原保持原引号、字节一致）；`.credentials.yaml` 跳过，密钥不读不显示；cordis.patch 与 profiles/app 优先排序

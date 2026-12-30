@@ -812,7 +812,7 @@ export function createGateway(cfg, deps = {}) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.8.8', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.8.9', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
       connections: cfg.connections || [],

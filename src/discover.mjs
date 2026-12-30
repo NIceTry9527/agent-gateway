@@ -216,7 +216,12 @@ const MODEL_KEYS = ['model', 'modelName', 'model_name', 'defaultModel', 'default
 const PROTO_KEYS = ['wire_api', 'wireApi', 'protocol', 'apiType', 'api_type', 'type', 'api', 'apiFormat', 'api_format'];
 const PROVIDER_KEYS = ['provider', 'providerName', 'name', 'id'];
 const SECRET_FILE = /secret|credential|token|auth|password|\.env/i;
-const SKIP_DIR = /^(node_modules|cache|caches|logs?|sessions?|conversations?|history|tmp|temp)$/i;
+// v0.8.9: backups / history copies exploded DSH to 2916 profiles on a
+// real PC (every backup of cordis.patch.yml re-parsed, duplicates kept).
+// Backup-ish dirs and files are never config sources.
+const SKIP_DIR = /^(node_modules|cache|caches|logs?|sessions?|conversations?|history|tmp|temp|backups?|archive|archives|snapshots?|old|bak|\.git)$/i;
+const BACKUP_FILE = /(\.bak|\.backup|\.old|\.orig|~)$|\.(bak|backup|old|orig)\.|(^|[._-])(bak|backup|backups|history|archive|snapshot|copy)([._-]|$)/i;
+export const MAX_PROFILES_PER_APP = 50;
 // v0.8.8: DSH keeps provider config in profiles/<app|acp>/cordis.patch.yml
 // (and cordis.yml / settings.*) — "cordis" must pass the filename filter
 // or every DSH profile is silently dropped (real-device: profiles 0).
@@ -232,7 +237,8 @@ function mkProfile(app, file, format, fieldPath, baseUrl, ctx = {}) {
     provider: clean(ctx.provider || '', 80) || null,
     model: clean(ctx.model || '', 120) || null,
     protocol: normalizeProtocol(ctx.protocol, baseUrl, app.protocol),
-    baseUrl, configFile: file, format, field: fieldPath.join('.'), fieldPath, occurrence };
+    baseUrl, configFile: file, format, field: fieldPath.join('.'), fieldPath, occurrence,
+    ...(ctx.active ? { active: true } : {}) };
 }
 function jsonProfiles(app, file, data) {
   const out = [];
@@ -336,6 +342,8 @@ function yamlProfiles(app, file, text) {
     // counts at the top level so one provider's model is not lent to all.
     if (/default|selected|current/i.test(r.key || '') && MODEL_KEYS.includes(r.key) && !fileCtx.model)
       fileCtx.model = r.value;
+    if (/^(default|selected|current|active)provider$/i.test((r.key || '').replace(/[_-]/g, '')) && !fileCtx.provider)
+      fileCtx.provider = r.value;
     if (r.indent > 2) continue;
     if (MODEL_KEYS.includes(r.key) && !fileCtx.model) fileCtx.model = r.value;
     if (PROTO_KEYS.includes(r.key) && !fileCtx.protocol) fileCtx.protocol = r.value;
@@ -382,39 +390,68 @@ function yamlProfiles(app, file, text) {
     };
     scan(i - 1, -1); scan(i + 1, 1);
     const parentKey = [...trail].reverse().find(r => !GENERIC_TRAIL.test(r.key))?.key;
+    const provider = PROVIDER_KEYS.map(k => sibling[k]).find(Boolean) || parentKey || null;
+    const model = MODEL_KEYS.map(k => sibling[k]).find(Boolean) || listModel || fileCtx.model || null;
     out.push(mkProfile(app, file, 'yaml', [...trail.map(r => r.key), row.key], row.value, {
-      occurrence,
-      provider: PROVIDER_KEYS.map(k => sibling[k]).find(Boolean) || parentKey || null,
-      model: MODEL_KEYS.map(k => sibling[k]).find(Boolean) || listModel || fileCtx.model || null,
+      occurrence, provider, model,
+      active: !!(fileCtx.provider && provider === fileCtx.provider),
       protocol: PROTO_KEYS.map(k => sibling[k]).find(Boolean) || fileCtx.protocol || null }));
   });
   return out;
 }
 function collectConfigFiles(target, depth = 0, out = []) {
-  if (out.length >= 200 || depth > 4) return out;
+  if (out.length >= 60 || depth > 4) return out;
   let st; try { st = fs.statSync(target); } catch { return out; }
   if (st.isFile()) {
-    if (st.size <= 2 * 1024 * 1024 && !SECRET_FILE.test(path.basename(target))) out.push(target);
+    if (st.size <= 2 * 1024 * 1024 && !SECRET_FILE.test(path.basename(target))
+      && !BACKUP_FILE.test(path.basename(target))) out.push(target);
     return out;
   }
   if (!st.isDirectory()) return out;
   let names = []; try { names = fs.readdirSync(target); } catch { return out; }
   for (const name of names) {
-    if (SKIP_DIR.test(name) || SECRET_FILE.test(name)) continue;
+    if (SKIP_DIR.test(name) || SECRET_FILE.test(name) || BACKUP_FILE.test(name)) continue;
     const full = path.join(target, name);
     let s; try { s = fs.statSync(full); } catch { continue; }
     if (s.isDirectory()) collectConfigFiles(full, depth + 1, out);
     else if (/\.(json|toml|ya?ml)$/i.test(name) && (depth === 0 || CONFIG_FILE.test(name))
       && s.size <= 2 * 1024 * 1024) out.push(full);
-    if (out.length >= 200) break;
+    if (out.length >= 60) break;
+  }
+  return out;
+}
+// v0.8.9: DSH main config only — profiles/{app,acp}/cordis.patch.yml,
+// cordis.yml, settings.*, config.*, providers.* directly in those dirs.
+// No recursion into backups/history/plugin data (that was the 2916
+// profiles); .dsh is often a junction to .dsh-beta, so files are
+// deduped by real path across roots.
+const DSH_MAIN_CONFIG = /^(cordis(\.patch)?|settings|config|providers?|models?)\.(json|toml|ya?ml)$/i;
+function collectDshConfigFiles(home) {
+  const out = [], seenReal = new Set();
+  for (const root of ['.dsh-beta', '.dsh']) {
+    for (const profile of ['app', 'acp']) {
+      const dir = path.join(home, root, 'profiles', profile);
+      let names = []; try { names = fs.readdirSync(dir); } catch { continue; }
+      for (const name of names.sort()) {
+        if (!DSH_MAIN_CONFIG.test(name) || SECRET_FILE.test(name) || BACKUP_FILE.test(name)) continue;
+        const full = path.join(dir, name);
+        let st; try { st = fs.statSync(full); } catch { continue; }
+        if (!st.isFile() || st.size > 2 * 1024 * 1024) continue;
+        let real = full; try { real = fs.realpathSync(full); } catch { /* keep */ }
+        if (seenReal.has(real)) continue;
+        seenReal.add(real); out.push(full);
+      }
+    }
   }
   return out;
 }
 export function readAppProfiles(app, home) {
   const profiles = [], files = [];
   let latestMtimeMs = null;
-  for (const target of app.config(home)) {
-    for (const file of collectConfigFiles(target)) {
+  const targets = app.id === 'dsh' ? [null] : app.config(home);
+  for (const target of targets) {
+    const found = app.id === 'dsh' ? collectDshConfigFiles(home) : collectConfigFiles(target);
+    for (const file of found) {
       let text; try { text = fs.readFileSync(file, 'utf8');
         latestMtimeMs = Math.max(latestMtimeMs || 0, fs.statSync(file).mtimeMs); } catch { continue; }
       files.push(file);
@@ -426,25 +463,26 @@ export function readAppProfiles(app, home) {
     }
   }
   const seen = new Set();
-  // Same field name under several providers (omini.baseURL,
-  // agent-gateway.baseURL in one cordis patch) are distinct profiles:
-  // dedupe on file + field + occurrence + URL, not file + field alone.
-  const deduped = profiles.filter(p => {
-    const k = [p.configFile, p.field, p.occurrence || 0, p.baseUrl].join('|');
-    return seen.has(k) ? false : seen.add(k); });
   // v0.8.6: the first profile is what "connect this" uses, so rank the
   // real provider config first (has model/provider, provider/settings
   // file, baseUrl-style field) over stray url fields in other JSON.
   // v0.8.8: a cordis.patch.yml is the user's active override and the
   // app profile is the live DSH window, so both rank ahead of acp/other.
-  const score = p => (p.model ? 4 : 0) + (p.provider ? 2 : 0)
+  const score = p => (p.active ? 8 : 0) + (p.model ? 4 : 0) + (p.provider ? 2 : 0)
     + (/provider|settings|config|cordis/i.test(path.basename(p.configFile)) ? 2 : 0)
     + (/cordis\.patch\.ya?ml$/i.test(p.configFile) ? 2 : 0)
     + (/profiles[/\\]app[/\\]/i.test(p.configFile) ? 1 : 0)
     + (/base_?url|api_?base|endpoint/i.test(p.field) ? 1 : 0)
     - (/\.url$|^url$/i.test(p.field) ? 2 : 0);
-  deduped.sort((a, b) => score(b) - score(a));
-  return { configFiles: files, latestMtimeMs, profiles: deduped };
+  profiles.sort((a, b) => score(b) - score(a));
+  // v0.8.9: dedupe by provider + baseURL + model across files (the same
+  // provider copied into app/acp/settings/backups is ONE profile; the
+  // best-ranked copy — active, profiles/app, cordis.patch — wins), then
+  // cap per app so discover responses stay bounded.
+  const deduped = profiles.filter(p => {
+    const k = [(p.provider || '').toLowerCase(), p.baseUrl.replace(/\/+$/, ''), p.model || ''].join('|');
+    return seen.has(k) ? false : seen.add(k); }).slice(0, MAX_PROFILES_PER_APP);
+  return { configFiles: files.slice(0, 60), latestMtimeMs, profiles: deduped };
 }
 // Existing conversation titles only (index metadata; bodies never read).
 export function parseTimeMs(v) {
@@ -462,10 +500,10 @@ function collectIndexFiles(app, home) {
     if (depth > 3 || files.size >= 40) return;
     let names = []; try { names = fs.readdirSync(dir); } catch { return; }
     for (const name of names) {
-      if (SECRET_FILE.test(name)) continue;
+      if (SECRET_FILE.test(name) || BACKUP_FILE.test(name)) continue;
       const full = path.join(dir, name);
       let st; try { st = fs.statSync(full); } catch { continue; }
-      if (st.isDirectory()) { if (!/^(node_modules|cache|caches|logs?|tmp|temp)$/i.test(name)) walk(full, depth + 1); }
+      if (st.isDirectory()) { if (!SKIP_DIR.test(name)) walk(full, depth + 1); }
       else if (INDEX_FILE.test(name) && st.size <= 4 * 1024 * 1024) files.add(full);
     }
   };
@@ -830,7 +868,7 @@ export async function discoverApps({ home, platform = process.platform, execFile
   const autoSelect = (autoConv && runningApps.find(a => a.id === autoConv.appId))
     || byActivity(runningApps) || byActivity(installedApps);
   return { running: runningApps, installed: installedApps, scannedAt: now,
-    activeConversations, runningConversations,
+    activeConversations: activeConversations.slice(0, 100), runningConversations,
     autoSelectConversation: autoConv
       ? { appId: autoConv.appId, conversationId: autoConv.conversationId, title: autoConv.title, state: autoConv.state } : null,
     autoSelectId: autoSelect?.id || null,

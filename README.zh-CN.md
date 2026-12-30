@@ -43,7 +43,7 @@ agent-gateway purge                  # 一键清理本地缓存/日志/调试记
 
 边界：如果 Agent 走订阅登录且不允许改 base_url（如 ChatGPT 订阅），网关插不进去，本项目不假装支持。
 
-## 功能（v0.8.8）
+## 功能（v0.8.9）
 
 - **换模型**：自设顺序（面板拖拽）、429/5xx/网络失败/TTFT 超时触发、熔断冷却、对话粘性路由；手动模式（默认）面板弹窗确认并提示缓存损失，可按触发条件分别设自动/手动
 - **并发**：全局/单模型/单对话三级上限，排队不拒绝，优先级 主对话 > 子代理 > 后台，可取消排队
@@ -69,6 +69,7 @@ agent-gateway purge                  # 一键清理本地缓存/日志/调试记
 - **接入页按软件分组（v0.8.3）**：正在跑/最近的对话按软件分类分组展示（DSH 一组、Codex 一组、Orca 一组等），不再一坨平铺；每组标题显示软件名、正在跑数量、对话总数、接入状态（已接入/未接入）与运行标签，可折叠展开（折叠状态跨 5 秒自动扫描保留，自动跟随到某组时自动展开该组）。组内对话卡片网格整齐排列，正在跑多的组排前面；自动跟随、多对话全部可见、点选切换、「接入这个」按钮保留
 - **全功能端到端实测与开关修复（v0.8.7）**：`tests/full-flow.test.mjs` 用本地 mock 蚂蚁 MaaS 上游（模型 `deepseek-v4.1-flash-1214`）一个连续场景走完接入→监控→费用对账→数据洞察→审计（只用 mock 样本）→优化/拆分→28 个开关逐个切换→一键还原；真模型未调用、零额度。实测修复：DSH（chat）与 Codex（responses）同模型名接入不再互相覆盖协议（条目按模型名+协议并存、路由优先入站协议）；`statusline`/`charts` 开关真正生效；metrics/softwareStats 同关时对账仍有 usage；keepalive 关后立即清除已排保活；优化/拆分开关关后接口拒绝
 - **真机 DSH 配置与自动选中修复（v0.8.8）**：DSH 供应商配置在 `~/.dsh-beta/profiles/{app,acp}/cordis.patch.yml`、`cordis.yml`、`settings.json|yaml` 里，此前被文件名过滤掉、真机上 DSH 显示 0 个 profile，现已真实读取：嵌套 `providers: { omini: { baseURL, models: [...] } }`、模型在 baseURL 前后均可、`defaultModel` 兜底、同文件多供应商各成 profile，接入/还原只改所选供应商那一行；`.credentials.yaml` 与密钥值不读不显示。自动选中跟随真正正在跑的对话（明确状态/窗口标题优先于仅索引刚更新，过期状态降权），无正在跑时按最近活动选正在运行的软件，不再被有可读 profile 的软件抢走
+- **DSH profiles 爆炸修复（v0.8.9）**：真机 DSH 读出 2916 个 profile，因 `~/.dsh-beta` 下 backups/历史副本被逐份重复解析。现 DSH 只读当前 `profiles/{app,acp}/` 下主配置（`cordis.patch.yml`、`cordis.yml`、`settings.*`、`config.*`、`providers.*`），所有软件跳过 backups/history 目录与 `*.bak` 文件，profile 按供应商+baseURL+模型跨文件去重、每软件上限 50，当前供应商（`defaultProvider`）排第一，discover 响应体积受控
 - **每功能可开关**，面板与配置文件双向同步
 
 - **通用文字输出兼容（v0.6.0）**：不仅仅是 agent——凡是能改 base URL 的软件（写作、翻译、聊天客户端、IDE 插件、浏览器扩展）都能指向网关。入口：OpenAI Chat/Responses 与 `/v1/models`、Anthropic Messages、Gemini `generateContent`/`streamGenerateContent`（SSE 或 JSON 数组流）、Ollama `/api/chat` + `/api/generate`（NDJSON 流）。function calling、JSON mode、图片输入与未知字段均已处理；各入口可单独开关（`modelList`/`gemini`/`ollama`）。软件分类统计（写作/翻译/聊天/IDE/浏览器/Agent/未知）双视图展示；向导 loopback 本地自检内置 mock 上游、零额度。浏览器 CORS 默认关闭、仅配置来源。订阅登录、不能改接口地址的软件无法经网关接入
@@ -80,7 +81,7 @@ agent-gateway purge                  # 一键清理本地缓存/日志/调试记
 ## 测试
 
 ```bash
-npm test   # 386 项，mock 上游零真实额度
+npm test   # 394 项，mock 上游零真实额度
 ```
 
 覆盖：透传不改请求、三种协议转换（工具+流式）、换模型/熔断/手动确认、并发排队、输出上限续写、预算、压缩/裁剪/动态后置、掉缓存归因、诊断/向导、透明化（无代理头、请求体字节级透传、上游格式错误）、配置导入导出、隐私三档/purge/凭据、多对话/状态行 MCP、脱敏、费用对账（比率算价、差额、建议、额度/耗尽预测、RPM），及 78 项全流程场景（mock 蚂蚁 MaaS 上游接入 DSH+Codex→监控/对账/洞察/审计 mock/优化/拆分/28 开关/还原）。详见 TEST-REPORT.md。

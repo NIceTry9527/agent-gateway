@@ -1,10 +1,18 @@
-# agent-gateway v0.8.8 测试报告
+# agent-gateway v0.8.9 测试报告
 
 日期：2026-12-30。环境：Linux，Node（零运行时依赖）。全部 mock 上游，零真实额度，未调用其他模型。
 
 ## 结果
 
-`npm test`：**386 项全部通过，0 失败**（v0.8.8 新增真机 DSH 目录样本 9 项，见下节；v0.8.7 新增全功能端到端实测 78 项，见下节；v0.8.6 新增接入反馈/防下滑 8 项；v0.8.5 新增对话归类修复 7 项；v0.8.4 新增接入页折叠/DSH 捕捉/unknown 归类 9 项；v0.8.3 新增接入页按软件分组 7 项；v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
+`npm test`：**394 项全部通过，0 失败**（v0.8.9 新增 DSH profiles 爆炸修复 8 项，见下节；v0.8.8 新增真机 DSH 目录样本 9 项，见下节；v0.8.7 新增全功能端到端实测 78 项，见下节；v0.8.6 新增接入反馈/防下滑 8 项；v0.8.5 新增对话归类修复 7 项；v0.8.4 新增接入页折叠/DSH 捕捉/unknown 归类 9 项；v0.8.3 新增接入页按软件分组 7 项；v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
+
+## v0.8.9 DSH profiles 爆炸修复（tests/dsh-profiles-cap.test.mjs，8 项）
+
+真机现象：DSH profiles 读出 2916 个。根因：递归扫整个 `~/.dsh-beta`（深度 4、最多 200 文件），backups/历史副本/插件目录里每份 cordis 副本都被解析，跨文件同供应商不去重，`.dsh` 与 `.dsh-beta` 双根再翻倍。样本：当前 app/acp cordis.patch + settings 重复 omini，另放 120 份 backups、120 份 profiles/app/history 副本、`cordis.patch.yml.bak`、`settings.backup.json`、插件目录 config、`.dsh` 整根副本。
+
+- backups/历史/*.bak/插件目录不读，profiles ≤5（修复前同样本为数百），configFiles ≤6 且只含 profiles/{app,acp} 主配置
+- 按供应商+baseURL+模型去重：四份 omini 只剩一个；当前供应商（defaultProvider、profiles/app cordis.patch）排第一且标 active
+- discover 响应 <60KB、自动选中 DSH；主配置 80 个供应商时上限 50；其他软件（Orca 样本）同样跳过 backups/*.bak 并去重
 
 ## v0.8.8 真机问题修复（tests/dsh-real-config.test.mjs，9 项）
 
