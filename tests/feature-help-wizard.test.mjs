@@ -1,4 +1,4 @@
-// v0.7.1: feature-switch help (bilingual, searchable) + wizard auto-select
+// v0.8.0: feature-switch help (bilingual, searchable) + wizard auto-select
 // of the app currently calling models. All mock/local.
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -56,10 +56,12 @@ check('candidates: 候选含协议与类别', () => {
   assert.ok(CLIENT_CANDIDATES.length >= 8);
   for (const c of CLIENT_CANDIDATES) assert.ok(['chat','anthropic','gemini','ollama'].includes(c.protocol), c.id);
 });
-check('wizard: 自动选中 + 候选手动 + 复制配置 UI', () => {
-  for (const id of ['wizardAuto','wizardCandidate','wizardCopy']) assert.ok(panel.includes(`id="${id}"`), id);
-  assert.ok(panel.includes('activeClients'));
-  assert.ok(panel.includes('wizardAutoNone'));
+check('wizard: 识别正在跑的软件 + 现有配置/对话 + 预览/还原 UI', () => {
+  for (const id of ['wizardAuto','wizardCandidate','wizardCopy','wizardRunning','wizardProfile',
+    'wizardConversation','wizardPreview','wizardApply','wizardRestore','wizardManualBase','wizardUpstreamSave'])
+    assert.ok(panel.includes(`id="${id}"`), id);
+  assert.ok(panel.includes("action:'discover'"));
+  assert.ok(panel.includes('wizardNoneRunning'));
 });
 check('wizard: 明示订阅/不能改地址无法接入', () => {
   assert.ok(panel.includes('订阅登录、不能改接口地址的软件无法接入'));

@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## v0.8.0 — 2026-12-30
+
+- 接入向导重做：自动识别本机正在运行的软件（Windows Get-Process/tasklist、POSIX ps；DSH/Codex/Orca/Claude Code/Gemini CLI/Chatbox/Cherry Studio/Cursor/Continue/Obsidian），自动选中，不再靠“先发一条请求被识别”
+- 读取软件现有配置（已知路径：Codex config.toml、DSH profile、Claude settings env、Continue YAML 等）解析当前第三方供应商 base_url/模型/协议，不读不显示密钥值；现有对话只列索引标题元数据，不读正文
+- 保留第三方供应商：网关上游自动设为软件当前供应商，只把软件 baseURL 指向网关，继续用原第三方原模型；应用前预览文件/字段/改前改后，确认后只改指定字段，一键还原；换第三方在面板改上游，软件不用再动
+- 检测不到时说明原因并给手动选软件+填现有供应商地址路径；防回环（已指向网关的地址不当上游）；预览后配置被改则拒绝写入
+- 247 项自动化测试通过（新增 15 项，进程列表与配置样本全 mock 虚构）
+
+- Connect wizard redo: detects software actually running (Windows Get-Process/tasklist, POSIX ps; DSH/Codex/Orca/Claude Code/Gemini CLI/Chatbox/Cherry Studio/Cursor/Continue/Obsidian) and auto-selects it — no more "send a request first to be detected"
+- Reads the app's existing config from known locations only (Codex config.toml, DSH profiles, Claude settings env, Continue YAML, …) for current third-party base_url/model/protocol; secret values are never read or shown; existing conversations list index titles only, bodies never read
+- Third-party provider preserved: gateway upstream becomes the app's current provider, only the app baseURL field points at the gateway; preview shows exact file/field/from→to, writes only that field after confirmation, one-click restore; switch providers later in the panel upstream editor without touching the app
+- Nothing detected: reason shown plus manual software pick with current provider URL/model; loop guard; stale-preview writes refused
+- 247 automated tests passed (15 new, all process/config fixtures mock)
+
 ## v0.7.1 — 2026-12-30
 
 - 功能开关说明：28 个开关各有中英双语说明（有什么用、怎么用、开/关影响、默认建议），点开关旁 ? 或悬停查看，设置区有可搜索功能说明列表

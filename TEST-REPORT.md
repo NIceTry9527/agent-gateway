@@ -1,10 +1,10 @@
-# agent-gateway v0.7.1 测试报告
+# agent-gateway v0.8.0 测试报告
 
 日期：2026-12-30。环境：Linux，Node（零运行时依赖）。全部 mock 上游，零真实额度，未调用其他模型。
 
 ## 结果
 
-`npm test`：**232 项全部通过，0 失败**（v0.7.1 新增功能说明/向导自动选择 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
+`npm test`：**247 项全部通过，0 失败**（v0.8.0 新增正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
 
 覆盖：
 - 透明透传：SSE 原样、请求体未改、UA 未改、无追踪头
@@ -53,3 +53,6 @@
 
 - 面板分区（v0.7.0，tests/panel-sections.test.mjs 11 项）：页签顺序/ARIA、默认只展开监控墙、分区钩子齐全、localStorage 记忆、双语、无重复 id；headless Chromium 实测一屏与分区切换。
 - 应用式启动器（v0.7.0，tests/launcher.test.mjs 21 项）：端口探测、已运行不重复启动、panel-url 解析、Edge --app 参数、无 Edge 回退、快捷方式脚本；Windows 双击与 Edge 窗口待真机确认。
+
+- 正在运行识别与保留第三方接入（v0.8.0，tests/discover-connect.test.mjs 15 项）：PowerShell JSON/tasklist CSV/ps 进程解析、DSH/Codex/Orca/Chatbox/Gemini 正在跑识别与无关进程不误报、自动选中正在跑且有配置的软件、Codex TOML/DSH JSON/Claude env/Continue YAML 现有供应商解析、密钥值不出现在任何结果、对话只读索引标题、预览文件/字段/改前改后/上游/还原值、应用只改指定字段（其余字节不变）、一键还原、防回环、预览后配置被改拒绝写入、手动路径、检测不到给原因、面板改上游换第三方、网关 API discover/preview/apply/restore 全流程。全部 mock（虚构进程列表+临时 home 配置样本），未改真实软件配置。
+- 未验证：Windows 真机进程枚举与 DSH/Orca/Chatbox 真实配置目录结构（样本按已知路径虚构）、各软件改 baseURL 后是否需重启才生效、真实第三方上游经网关转发（沿用既有透传/转换覆盖）。

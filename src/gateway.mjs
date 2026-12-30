@@ -19,6 +19,7 @@ import { convertRequest, normalizeResponse, renderResponse, StreamTranslator } f
 import { entrance, modelList, clientRequest, clientReply, clientError, writeClient } from './entrances.mjs';
 import { softwareOf, softwareStats, clientNameOf, activeClients, CLIENT_CANDIDATES } from './clients.mjs';
 import { localCheck } from './local-check.mjs';
+import { discoverApps, findProfile, buildConnectPlan, buildManualPlan, applyConnectPlan, restoreConnection, upsertUpstreamModel, appById, isGatewayUrl } from './discover.mjs';
 import { PRESETS, applyPreset, applyLimits, sortTools, dynamicContent, postponeDynamic,
   trimToolResults, compress, cacheDropReason, budgetDecision, estimateTokens, contextComposition } from './policy.mjs';
 import { priceDetail, deviation, deviationSummary, suggestions, quotaView, forecast, rpmStats } from './billing.mjs';
@@ -68,6 +69,7 @@ export const defaultConfig = {
   compression: { light: 0.6, summary: 0.8, full: 0.95, keepRecent: 8, toolResultMaxChars: 4000, contextLimit: 200000, model: null },
   keepalive: { intervalMs: 240000, maxMinutes: 60, dailyCostCap: 0.5 },
   models: [], // [{name, upstreamModel?, protocol?:chat|responses|anthropic, baseUrl, apiKeyEnv?, apiKeyRef?, enabled, price, contextLimit, maxOutputTokens?}]
+  connections: [], // wizard connect records for one-click restore (local paths; stripped from exports)
 };
 
 const deepMerge = (base, user) => {
@@ -92,6 +94,7 @@ export function saveConfig(cfg) {
   // A panelToken fixed in the local config file stays fixed across saves;
   // it is still stripped from panel exports (redactConfig) and never logged.
   if (rest.panelToken) out.panelToken = rest.panelToken;
+  if (rest.connections) out.connections = rest.connections; // restore records stay local, exports strip them
   fs.writeFileSync(__file, JSON.stringify(out, null, 2));
   return true;
 }
@@ -121,7 +124,7 @@ main{max-width:560px;padding:32px;line-height:1.7}code{background:#f2f2f7;paddin
 export function redactConfig(cfg) {
   const c = structuredClone(cfg);
   for (const m of c.models || []) { delete m.apiKey; delete m.key; }
-  delete c.panelToken; delete c.__file;
+  delete c.panelToken; delete c.__file; delete c.connections;
   return c;
 }
 export function configDiff(a, b) {
@@ -283,7 +286,7 @@ function setLastUserText(body, text) {
 const redactExcerpts = obj => JSON.parse(JSON.stringify(obj, (k, v) =>
   (k === 'excerpt' || k === 'content') && typeof v === 'string' ? redact(v).slice(0, 200) : v));
 
-export function createGateway(cfg) {
+export function createGateway(cfg, deps = {}) {
   cfg.requirePanelToken = true;
   if (!cfg.panelToken) cfg.panelToken = crypto.randomBytes(24).toString('hex');
   const panelToken = cfg.panelToken;
@@ -768,9 +771,10 @@ export function createGateway(cfg) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.7.1', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.8.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
+      connections: cfg.connections || [],
       clientCandidates: CLIENT_CANDIDATES,
       mode: cfg.mode, preset: cfg.preset, privacy: cfg.privacy,
       debugUntil: cfg.privacy === 'debug' ? state.debugUntil : null,
@@ -1021,6 +1025,54 @@ export function createGateway(cfg) {
           if (url.pathname === '/__panel/api/cancel-queued') { semGlobal.cancelAll(); return sendJson(res, 200, { ok: true }); }
           if (url.pathname === '/__panel/api/purge') return sendJson(res, 200, { ok: true, report: purge() });
           if (url.pathname === '/__panel/api/wizard') {
+            // v0.8.0: detect running software + its existing provider config.
+            // The client only names an app/profile; file paths always come
+            // from the server-side known locations, never from the request.
+            const discover = () => discoverApps(deps.discover || {});
+            if (payload.action === 'discover') {
+              const d = await discover();
+              return sendJson(res, 200, { ok: true, ...d, connections: cfg.connections || [] });
+            }
+            if (payload.action === 'preview' || payload.action === 'apply') {
+              const d = await discover();
+              const { app, profile, entry } = findProfile(d, payload.appId, payload.profileId);
+              if (!app || !profile) return sendJson(res, 200, { ok: false,
+                error: 'app or existing provider profile not found; re-run detection or use the manual path' });
+              const conversation = payload.conversationId
+                ? entry.conversations.find(c => c.id === payload.conversationId) : null;
+              const plan = buildConnectPlan({ app, profile, gatewayPort: cfg.port, conversation });
+              if (payload.action === 'preview' || !plan.ok) return sendJson(res, 200, { ok: plan.ok, plan });
+              if (payload.confirm !== true) return sendJson(res, 200, { ok: false, error: 'confirmation required', plan });
+              const applied = applyConnectPlan(cfg, plan);
+              if (applied.ok) { saveConfig(cfg); notify(state, cfg, 'wizard-connect', { app: plan.appId, model: plan.model }); }
+              return sendJson(res, 200, { ...applied, plan });
+            }
+            if (payload.action === 'preview-manual' || payload.action === 'apply-manual') {
+              const known = appById(payload.appId);
+              const plan = buildManualPlan({ appId: payload.appId || 'other',
+                appName: known?.name || payload.appName, baseUrl: payload.baseUrl,
+                model: payload.model, protocol: payload.protocol, gatewayPort: cfg.port });
+              if (payload.action === 'preview-manual' || !plan.ok) return sendJson(res, 200, { ok: plan.ok, plan });
+              if (payload.confirm !== true) return sendJson(res, 200, { ok: false, error: 'confirmation required', plan });
+              const applied = applyConnectPlan(cfg, plan);
+              if (applied.ok) saveConfig(cfg);
+              return sendJson(res, 200, { ...applied, plan });
+            }
+            if (payload.action === 'restore') {
+              const restored = restoreConnection(cfg, payload.connectionId);
+              if (restored.ok) saveConfig(cfg);
+              return sendJson(res, 200, restored);
+            }
+            if (payload.action === 'upstream') {
+              // Switch the third-party provider in the panel; apps keep
+              // pointing at the gateway and need no further changes.
+              if (isGatewayUrl(payload.baseUrl, cfg.port))
+                return sendJson(res, 200, { ok: false, error: 'upstream must not be this gateway itself' });
+              const up = upsertUpstreamModel(cfg, { name: payload.model, upstreamModel: payload.upstreamModel || payload.model,
+                protocol: payload.protocol, baseUrl: payload.baseUrl, provider: payload.provider });
+              if (up.ok) saveConfig(cfg);
+              return sendJson(res, 200, up);
+            }
             const home = process.env.HOME || process.env.USERPROFILE || '';
             const detected = {
               codex: fs.existsSync(path.join(home, '.codex')),

@@ -504,10 +504,31 @@ color:var(--muted);box-shadow:none;transition:all .3s var(--spring)}
 <p class="muted" data-i18n="auditConfirmNote">确认后密钥与个人信息仍会自动脱敏再发送；取消则不发出。</p>
 <button id="auditYes" class="primary" data-i18n="auditSend">脱敏后发送</button> <button id="auditNo" data-i18n="auditCancel">不发送</button></dialog>
 <dialog id="wizardDlg" aria-labelledby="wizardTitle"><h3 id="wizardTitle" data-i18n="wizard">接入向导</h3>
-<div id="wizardAuto" class="mini" style="line-height:1.8"></div><div class="toolbar"><select id="wizardCandidate" aria-label="candidate"></select><button id="wizardCopy" data-i18n="wizardCopy">复制接入配置</button><span id="wizardCopyOut" class="muted"></span></div><ol><li><span data-i18n="guide1">选择客户端支持的接口</span>
- <select id="wizardProtocol" aria-labelledby="wizardTitle"><option value="chat">OpenAI Chat / Responses</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="ollama">Ollama</option></select></li>
- <li><span data-i18n="guide2">将客户端的 baseURL 改为下列地址</span><code id="wizardBase"></code><div class="chart-note" id="wizardPaths"></div></li>
- <li><span data-i18n="guide3">选择已启用的模型名，保存后运行本地自检。</span> <b id="wizardModels"></b></li></ol>
+<p class="muted" data-i18n="wizardKeepNote">自动识别正在运行的软件和它现有的第三方供应商：网关上游设为原供应商，只把软件 baseURL 指向网关，继续用原第三方、原模型。应用前先预览，只改指定文件字段，可一键还原。</p>
+<div id="wizardAuto" class="mini" style="line-height:1.8"></div>
+<div class="toolbar"><label data-i18n="wizardRunning">正在运行 / 已安装</label><select id="wizardRunning" aria-label="running"></select></div>
+<div class="toolbar"><label data-i18n="wizardProfile">现有供应商配置</label><select id="wizardProfile" aria-label="profile"></select></div>
+<div class="toolbar"><label data-i18n="wizardConversation">现有对话（可选）</label><select id="wizardConversation" aria-label="conversation"></select></div>
+<div class="toolbar"><button id="wizardPreviewBtn" data-i18n="wizardPreview">预览将改什么</button><button id="wizardApply" class="primary" disabled data-i18n="wizardApply">确认接入（保留原第三方）</button></div>
+<div id="wizardPreview" class="mini" style="line-height:1.8;overflow-wrap:anywhere"></div>
+<div class="toolbar"><label data-i18n="wizardRestoreLabel">已接入记录</label><select id="wizardConnections" aria-label="connections"></select><button id="wizardRestore" data-i18n="wizardRestore">一键还原原地址</button></div>
+<hr>
+<div class="mini" data-i18n="wizardManualNote">检测不到时手动选软件，填它现在的供应商地址与模型；网关上游自动设好，你只需把软件 baseURL 改成网关地址。订阅登录、不能改接口地址的软件无法接入。</div>
+<div class="toolbar"><select id="wizardCandidate" aria-label="candidate"></select>
+<select id="wizardProtocol" aria-label="protocol"><option value="chat">OpenAI Chat / Responses</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="ollama">Ollama</option></select>
+<input id="wizardManualBase" data-i18n-ph="wizardManualBasePh" placeholder="现有供应商 base URL" size="28">
+<input id="wizardManualModel" data-i18n-ph="wizardManualModelPh" placeholder="模型名" size="16">
+<button id="wizardManualPreview" data-i18n="wizardPreview">预览将改什么</button>
+<button id="wizardManualApply" class="primary" disabled data-i18n="wizardManualApply">确认并设置网关上游</button></div>
+<div class="toolbar"><span data-i18n="guide2">将客户端的 baseURL 改为下列地址</span><code id="wizardBase"></code><button id="wizardCopy" data-i18n="wizardCopy">复制接入配置</button><span id="wizardCopyOut" class="muted"></span></div>
+<div class="chart-note" id="wizardPaths"></div>
+<div class="mini"><span data-i18n="guide3">选择已启用的模型名，保存后运行本地自检。</span> <b id="wizardModels"></b></div>
+<hr>
+<div class="mini" data-i18n="wizardUpstreamNote">换第三方供应商：在这里改网关上游即可，软件不用再动。</div>
+<div class="toolbar"><select id="wizardUpstreamModel" aria-label="upstream model"></select>
+<input id="wizardUpstreamBase" data-i18n-ph="wizardManualBasePh" placeholder="新供应商 base URL" size="28">
+<input id="wizardUpstreamName" data-i18n-ph="wizardManualModelPh" placeholder="上游模型名" size="16">
+<button id="wizardUpstreamSave" data-i18n="wizardUpstreamSave">保存上游</button><span id="wizardUpstreamOut" class="muted"></span></div>
 <div class="mini muted" data-i18n="guideExamples"></div>
 <div class="chart-note" data-i18n="guideLimits"></div>
 <p id="wizardBody" class="muted" data-i18n="probing">探测中…</p>
@@ -580,7 +601,7 @@ billTier:'服务档位',billRatio:'倍率',billOriginal:'原始',billTheoretical
 billActual:'上游扣费',billDiff:'差额',billNone:'该请求无费用明细（未配置单价或对账功能关闭）',
 noEvents:'无',
 confirmText:'{from} 失败（{trigger}），切到 {to}？{note}',
-wizardCopy:'复制接入配置',wizardCopied:'已复制',wizardAuto:'已自动选中正在调用模型的软件：{name}（{cat}，最近 {mins} 分钟内 {n} 次请求，模型 {model}）。下方地址与协议已按它填好，复制配置到该软件即可。',wizardAutoNone:'还没检测到正在调用模型的软件。先在下方选一个候选软件，按地址填好并发一条请求，回来重开向导就会自动选中它。订阅登录、不能改接口地址的软件无法接入。',wizardDetected:'检测到客户端目录：{names}',wizardNone:'未检测到已知 Agent 目录，不影响手动接入。',wizardNoModel:'暂无启用的模型，仍可运行本地自检。',
+wizardCopy:'复制接入配置',wizardCopied:'已复制',wizardAuto:'已自动选中正在调用模型的软件：{name}（{cat}，最近 {mins} 分钟内 {n} 次请求，模型 {model}）。下方地址与协议已按它填好，复制配置到该软件即可。',wizardAutoNone:'还没检测到正在调用模型的软件。先在下方选一个候选软件，按地址填好并发一条请求，回来重开向导就会自动选中它。订阅登录、不能改接口地址的软件无法接入。',wizardKeepNote:'自动识别正在运行的软件和它现有的第三方供应商：网关上游设为原供应商，只把软件 baseURL 指向网关，继续用原第三方、原模型。应用前先预览，只改指定文件字段，可一键还原。不读、不显示密钥值。',wizardRunning:'正在运行 / 已安装',wizardProfile:'现有供应商配置',wizardConversation:'现有对话（可选）',wizardPreview:'预览将改什么',wizardApply:'确认接入（保留原第三方）',wizardRestoreLabel:'已接入记录',wizardRestore:'一键还原原地址',wizardManualNote:'检测不到时手动选软件，填它现在的供应商地址与模型；网关上游自动设好，你只需把软件 baseURL 改成网关地址。订阅登录、不能改接口地址的软件无法接入。',wizardManualBasePh:'现有供应商 base URL',wizardManualModelPh:'模型名',wizardManualApply:'确认并设置网关上游',wizardUpstreamNote:'换第三方供应商：在这里改网关上游即可，软件不用再动。',wizardUpstreamSave:'保存上游',wizardRunningTag:'正在运行',wizardInstalledTag:'已安装未运行',wizardNoProfile:'没读到现有供应商配置，用下方手动路径',wizardNoConv:'（不选对话）',wizardAutoRunning:'已自动选中正在运行的软件：{name}。现有供应商与模型已读出，预览确认后接入，继续用原第三方。',wizardNoneRunning:'没检测到正在运行的已知软件。原因：软件没打开、跑在通用宿主进程里、或不在已知清单。下方可手动选软件并填现有供应商地址。',wizardPlanFile:'将改文件：{file}',wizardPlanField:'字段：{field}',wizardPlanFromTo:'{from} → {to}',wizardPlanUpstream:'网关上游将设为：{base}（模型 {model}，协议 {proto}）',wizardPlanRestore:'还原值已保存，可一键改回 {value}',wizardApplied:'已接入 ✅ 软件重启/重载供应商后生效；继续用原第三方。',wizardRestored:'已还原原地址 ✅',wizardFailed:'失败：{error}',wizardUpstreamSaved:'上游已保存 ✅ 软件不用改。',wizardDetected:'检测到客户端目录：{names}',wizardNone:'未检测到已知 Agent 目录，不影响手动接入。',wizardNoModel:'暂无启用的模型，仍可运行本地自检。',
 importDiff:'导入差异:\n{paths}\n确认应用？',purgeConfirm:'清除全部本地缓存、日志、调试记录和凭据引用？',purged:'已清理: {report}',
 cmdDiagnose:'一键诊断',cmdWizard:'接入向导',cmdPresetSaver:'省钱预设',cmdPresetBalanced:'均衡预设',cmdPresetSpeed:'极速预设',
 cmdExportConfig:'导出配置',cmdExportRequests:'导出请求明细',cmdPurge:'一键清理 purge',cmdRefresh:'刷新',
@@ -681,7 +702,7 @@ billTier:'Tier',billRatio:'Ratio',billOriginal:'Original',billTheoretical:'Theor
 billActual:'Upstream charge',billDiff:'Difference',billNone:'No cost detail for this request (no unit price configured, or billing is off)',
 noEvents:'None',
 confirmText:'{from} failed ({trigger}). Switch to {to}? {note}',
-wizardCopy:'Copy connection config',wizardCopied:'Copied',wizardAuto:'Auto-selected the app now calling models: {name} ({cat}, {n} requests in the last {mins} min, model {model}). Address and protocol below are filled for it; copy the config into that app.',wizardAutoNone:'No app calling models detected yet. Pick a candidate below, fill in the address, send one request, then reopen the wizard and it will auto-select it. Subscription-login apps that cannot change their API address cannot connect.',wizardDetected:'Client directories found: {names}',wizardNone:'No known agent directory found. Manual setup still works.',wizardNoModel:'No enabled models. The local check still works.',
+wizardCopy:'Copy connection config',wizardCopied:'Copied',wizardAuto:'Auto-selected the app now calling models: {name} ({cat}, {n} requests in the last {mins} min, model {model}). Address and protocol below are filled for it; copy the config into that app.',wizardAutoNone:'No app calling models detected yet. Pick a candidate below, fill in the address, send one request, then reopen the wizard and it will auto-select it. Subscription-login apps that cannot change their API address cannot connect.',wizardKeepNote:'Auto-detects running software and its current third-party provider: the gateway upstream becomes that provider and only the app baseURL is pointed at the gateway, so you keep the original provider and model. Preview first; only the named file/field changes; one-click restore. Secret values are never read or shown.',wizardRunning:'Running / installed',wizardProfile:'Existing provider config',wizardConversation:'Existing conversation (optional)',wizardPreview:'Preview changes',wizardApply:'Confirm connect (keep provider)',wizardRestoreLabel:'Connected records',wizardRestore:'Restore original URL',wizardManualNote:'If nothing is detected, pick the software manually and fill in its current provider URL and model; the gateway upstream is set for you and you only change the app baseURL to the gateway. Subscription-login apps that cannot change their API address cannot connect.',wizardManualBasePh:'Current provider base URL',wizardManualModelPh:'Model name',wizardManualApply:'Confirm & set upstream',wizardUpstreamNote:'Switching third-party provider: change the gateway upstream here; the app needs no further changes.',wizardUpstreamSave:'Save upstream',wizardRunningTag:'running',wizardInstalledTag:'installed, not running',wizardNoProfile:'No existing provider config read; use the manual path below',wizardNoConv:'(no conversation)',wizardAutoRunning:'Auto-selected running software: {name}. Its current provider and model were read; preview and confirm to connect, keeping the original provider.',wizardNoneRunning:'No known running software detected (closed, hosted in a generic process, or not in the known list). Pick software manually below and fill in its current provider URL.',wizardPlanFile:'File to change: {file}',wizardPlanField:'Field: {field}',wizardPlanFromTo:'{from} → {to}',wizardPlanUpstream:'Gateway upstream will be: {base} (model {model}, protocol {proto})',wizardPlanRestore:'Restore value saved; one click puts back {value}',wizardApplied:'Connected ✅ Takes effect after the app restarts/reloads its provider; original provider kept.',wizardRestored:'Original URL restored ✅',wizardFailed:'Failed: {error}',wizardUpstreamSaved:'Upstream saved ✅ No app change needed.',wizardDetected:'Client directories found: {names}',wizardNone:'No known agent directory found. Manual setup still works.',wizardNoModel:'No enabled models. The local check still works.',
 importDiff:'Import changes:\n{paths}\nApply?',purgeConfirm:'Clear all local cache, logs, debug records and credential references?',purged:'Purged: {report}',
 cmdDiagnose:'Diagnose',cmdWizard:'Connection guide',cmdPresetSaver:'Saver preset',cmdPresetBalanced:'Balanced preset',cmdPresetSpeed:'Speed preset',
 cmdExportConfig:'Export config',cmdExportRequests:'Export requests',cmdPurge:'Purge local data',cmdRefresh:'Refresh',
@@ -1145,27 +1166,78 @@ function guideAddress(){const kind=$('wizardProtocol').value;
  $('wizardBase').textContent=location.origin+(kind==='chat'?'/v1':'');
  $('wizardPaths').textContent={chat:'/v1/chat/completions · /v1/responses'+(S?.features.modelList?' · /v1/models':''),anthropic:'/v1/messages',gemini:'/v1beta/models/{model}:generateContent · :streamGenerateContent',ollama:'/api/chat · /api/generate'}[kind]}
 $('wizardProtocol').onchange=guideAddress;
-let wizardPick=null;
-function wizardApplyPick(pick){wizardPick=pick;if(!pick)return;
- const proto=['chat','anthropic','gemini','ollama'].includes(pick.protocol)?pick.protocol:'chat';
- if(S?.features?.[proto]!==false)$('wizardProtocol').value=proto;guideAddress();
- if(pick.model)$('wizardModels').textContent=pick.model}
-async function openWizard(){const w=await post('/__panel/api/wizard',{});await refresh();
- const act=S?.activeClients||[];const cands=S?.clientCandidates||[];
+let wizardPick=null,wizardDiscovery=null,wizardPlan=null,wizardManualPlan=null;
+function wizardApps(){return [...(wizardDiscovery?.running||[]),...(wizardDiscovery?.installed||[])]}
+function wizardCurrentApp(){return wizardApps().find(a=>a.id===$('wizardRunning').value)||null}
+function wizardFillProfiles(){const app=wizardCurrentApp();wizardPlan=null;$('wizardApply').disabled=true;$('wizardPreview').textContent='';
+ const profs=app?.profiles||[];
+ $('wizardProfile').innerHTML=profs.length?profs.map(pr=>`<option value="${escHtml(pr.id)}">${escHtml(pr.provider||pr.baseUrl)} · ${escHtml(pr.model||'—')} · ${escHtml(pr.protocol)} · ${escHtml(pr.baseUrl)}</option>`).join('')
+  :`<option value="">${escHtml(t('wizardNoProfile'))}</option>`;
+ const convs=app?.conversations||[];
+ $('wizardConversation').innerHTML=`<option value="">${escHtml(t('wizardNoConv'))}</option>`+convs.map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.title)}</option>`).join('');
+ if(profs[0]){wizardPick={protocol:profs[0].protocol==='responses'?'chat':profs[0].protocol,model:profs[0].model};
+  if(S?.features?.[wizardPick.protocol]!==false)$('wizardProtocol').value=wizardPick.protocol;guideAddress();
+  if(profs[0].model)$('wizardModels').textContent=profs[0].model}}
+function wizardShowPlan(plan){wizardPlan=plan?.ok?plan:null;$('wizardApply').disabled=!plan?.ok;
+ if(!plan){$('wizardPreview').textContent='';return}
+ if(!plan.ok){$('wizardPreview').textContent=t('wizardFailed',{error:plan.error||''});return}
+ $('wizardPreview').innerHTML=[plan.change.file?t('wizardPlanFile',{file:plan.change.file}):'',
+  t('wizardPlanField',{field:plan.change.field}),
+  t('wizardPlanFromTo',{from:plan.change.from,to:plan.change.to}),
+  t('wizardPlanUpstream',{base:plan.upstream.baseUrl,model:plan.upstream.name||'—',proto:plan.upstream.protocol}),
+  t('wizardPlanRestore',{value:plan.restore.value}),
+  ...(plan.notes||[])].filter(Boolean).map(x=>`<div>${escHtml(x)}</div>`).join('')}
+async function openWizard(){await refresh();
+ wizardDiscovery=await post('/__panel/api/wizard',{action:'discover'});
+ const apps=wizardApps();const cands=S?.clientCandidates||[];
  $('wizardCandidate').innerHTML=cands.map(c=>`<option value="${c.id}">${c.name} · ${I18N[lang]['sw_'+c.category]||c.category}</option>`).join('');
- if(act.length){const a=act[0];wizardApplyPick(a);
-  $('wizardAuto').textContent=t('wizardAuto',{name:a.client||I18N[lang]['sw_'+a.software]||a.software,cat:I18N[lang]['sw_'+a.software]||a.software,mins:Math.max(1,Math.round((Date.now()-a.lastAt)/60000)),n:a.requests,model:a.model||'—'})}
- else{wizardPick=null;$('wizardAuto').textContent=t('wizardAutoNone')}
- $('wizardCandidate').onchange=()=>{const c=cands.find(x=>x.id===$('wizardCandidate').value);if(c)wizardApplyPick({protocol:c.protocol,model:S?.models.find(m=>m.enabled)?.name})};
+ $('wizardRunning').innerHTML=apps.map(a=>`<option value="${escHtml(a.id)}">${escHtml(a.name)} · ${escHtml(t(a.running?'wizardRunningTag':'wizardInstalledTag'))}${a.windowTitle?' · '+escHtml(a.windowTitle):''}</option>`).join('');
+ if(wizardDiscovery?.autoSelectId)$('wizardRunning').value=wizardDiscovery.autoSelectId;
+ const auto=apps.find(a=>a.id===wizardDiscovery?.autoSelectId);
+ $('wizardAuto').textContent=auto&&auto.running?t('wizardAutoRunning',{name:auto.name}):t('wizardNoneRunning');
+ $('wizardRunning').onchange=wizardFillProfiles;
+ $('wizardProfile').onchange=()=>{wizardPlan=null;$('wizardApply').disabled=true;$('wizardPreview').textContent=''};
+ wizardFillProfiles();
+ const conns=wizardDiscovery?.connections||S?.connections||[];
+ $('wizardConnections').innerHTML=conns.map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.appName||c.appId)} · ${escHtml(c.model||'')} · ${escHtml(c.originalBaseUrl||'')}</option>`).join('');
+ $('wizardUpstreamModel').innerHTML=(S?.models||[]).map(m=>`<option value="${escHtml(m.name)}">${escHtml(m.name)} · ${escHtml(m.baseUrl||'')}</option>`).join('');
  for(const opt of $('wizardProtocol').options)opt.disabled=S?.features?.[opt.value]===false;
- if($('wizardProtocol').selectedOptions[0].disabled)$('wizardProtocol').value='chat';
- guideAddress();$('wizardModels').textContent=S?.models.filter(m=>m.enabled).map(m=>m.name).join(', ')||t('wizardNoModel');
+ if($('wizardProtocol').selectedOptions[0]?.disabled)$('wizardProtocol').value='chat';
+ guideAddress();if(!wizardPick?.model)$('wizardModels').textContent=S?.models.filter(m=>m.enabled).map(m=>m.name).join(', ')||t('wizardNoModel');
  $('wizardTest').disabled=!S?.features.localCheck;$('wizardResult').textContent=$('wizardTest').disabled?t('mockOff'):'';
- const names=Object.entries(w.detected).filter(([,v])=>v).map(([k])=>k).join(', ');
- $('wizardBody').textContent=names?t('wizardDetected',{names}):t('wizardNone');
+ $('wizardBody').textContent=apps.length?t('wizardDetected',{names:apps.map(a=>a.name).join(', ')}):t('wizardNone');
  $('wizardDlg').showModal()}
 $('wizardBtn').onclick=openWizard;
 const swb=$('settingsWizardBtn');if(swb)swb.onclick=openWizard;
+$('wizardPreviewBtn').onclick=async()=>{const r=await post('/__panel/api/wizard',{action:'preview',
+ appId:$('wizardRunning').value,profileId:$('wizardProfile').value||undefined,
+ conversationId:$('wizardConversation').value||undefined});
+ wizardShowPlan(r.plan||{ok:false,error:r.error})};
+$('wizardApply').onclick=async()=>{const r=await post('/__panel/api/wizard',{action:'apply',
+ appId:$('wizardRunning').value,profileId:$('wizardProfile').value||undefined,
+ conversationId:$('wizardConversation').value||undefined,confirm:true});
+ $('wizardPreview').textContent=r.ok?t('wizardApplied'):t('wizardFailed',{error:r.error||''});
+ if(r.ok){await refresh();const d=await post('/__panel/api/wizard',{action:'discover'});wizardDiscovery=d;
+  $('wizardConnections').innerHTML=(d.connections||[]).map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.appName||c.appId)} · ${escHtml(c.model||'')} · ${escHtml(c.originalBaseUrl||'')}</option>`).join('')}};
+$('wizardRestore').onclick=async()=>{const id=$('wizardConnections').value;if(!id)return;
+ const r=await post('/__panel/api/wizard',{action:'restore',connectionId:id});
+ $('wizardPreview').textContent=r.ok?t('wizardRestored'):t('wizardFailed',{error:r.error||''});if(r.ok)refresh()};
+$('wizardCandidate').onchange=()=>{const c=(S?.clientCandidates||[]).find(x=>x.id===$('wizardCandidate').value);
+ if(c){wizardPick={protocol:c.protocol};$('wizardProtocol').value=c.protocol;guideAddress()}};
+$('wizardManualPreview').onclick=async()=>{const r=await post('/__panel/api/wizard',{action:'preview-manual',
+ appId:$('wizardCandidate').value,baseUrl:$('wizardManualBase').value.trim(),
+ model:$('wizardManualModel').value.trim(),protocol:$('wizardProtocol').value});
+ wizardManualPlan=r.plan?.ok?r.plan:null;$('wizardManualApply').disabled=!wizardManualPlan;wizardShowPlan(r.plan||{ok:false,error:r.error});
+ $('wizardApply').disabled=true};
+$('wizardManualApply').onclick=async()=>{const r=await post('/__panel/api/wizard',{action:'apply-manual',
+ appId:$('wizardCandidate').value,baseUrl:$('wizardManualBase').value.trim(),
+ model:$('wizardManualModel').value.trim(),protocol:$('wizardProtocol').value,confirm:true});
+ $('wizardPreview').textContent=r.ok?t('wizardApplied'):t('wizardFailed',{error:r.error||''});if(r.ok)refresh()};
+$('wizardUpstreamSave').onclick=async()=>{const name=$('wizardUpstreamModel').value;if(!name)return;
+ const r=await post('/__panel/api/wizard',{action:'upstream',model:name,
+  baseUrl:$('wizardUpstreamBase').value.trim(),upstreamModel:$('wizardUpstreamName').value.trim()||name,
+  protocol:$('wizardProtocol').value});
+ $('wizardUpstreamOut').textContent=r.ok?t('wizardUpstreamSaved'):t('wizardFailed',{error:r.error||''});if(r.ok)refresh()};
 $('wizardCopy').onclick=async()=>{const cfg={baseURL:$('wizardBase').textContent,protocol:$('wizardProtocol').value,model:wizardPick?.model||S?.models.find(m=>m.enabled)?.name||''};
  try{await navigator.clipboard.writeText(JSON.stringify(cfg,null,2));$('wizardCopyOut').textContent=t('wizardCopied')}catch{$('wizardCopyOut').textContent=JSON.stringify(cfg)}};
 document.querySelectorAll('[data-wpreset]').forEach(b=>b.onclick=()=>post('/__panel/api/wizard',{preset:b.dataset.wpreset}).then(refresh));

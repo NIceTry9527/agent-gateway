@@ -146,5 +146,7 @@
   },
   "optimizer": {
     "apply": false
-  }
+  },
+  "connections": [],
+  "_connections": "Wizard connect records for one-click restore (local file paths + original base URL). Managed by the panel; stripped from config exports. / 向导接入记录，用于一键还原（本机路径+原 base URL），由面板维护，配置导出不含。"
 }

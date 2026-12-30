@@ -1,0 +1,463 @@
+// v0.8.0 connect wizard: recognise software that is actually running,
+// read its existing provider config (never secret values), and plan a
+// connect that KEEPS the user's third-party provider: the gateway upstream
+// becomes that provider, the app's baseURL is pointed at the gateway, and
+// the original value is kept for one-click restore. Preview first; only the
+// named file/field is written, after confirmation. All local, no network.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFile } from 'node:child_process';
+
+const clean = (s, n = 120) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+const isHttpUrl = s => { try { const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:'; } catch { return false; } };
+export function isGatewayUrl(s, port) {
+  try { const u = new URL(s); return ['127.0.0.1', 'localhost', '::1'].includes(u.hostname) && +u.port === +port; }
+  catch { return false; }
+}
+export function normalizeProtocol(v, baseUrl = '', fallback = 'chat') {
+  const s = String(v || '').toLowerCase();
+  if (/responses/.test(s)) return 'responses';
+  if (/anthropic|claude|messages/.test(s)) return 'anthropic';
+  if (/gemini|google/.test(s)) return 'gemini';
+  if (/ollama/.test(s)) return 'ollama';
+  if (/chat|openai|completions/.test(s)) return 'chat';
+  if (/anthropic\.com/i.test(baseUrl)) return 'anthropic';
+  if (/generativelanguage\.googleapis\.com/i.test(baseUrl)) return 'gemini';
+  if (/:11434\b/.test(baseUrl)) return 'ollama';
+  return fallback;
+}
+export function gatewayBaseUrl(port, protocol) {
+  const origin = `http://127.0.0.1:${port}`;
+  return (protocol === 'chat' || protocol === 'responses') ? origin + '/v1' : origin;
+}
+
+// Known model software. process: matched against process name / window
+// title / command line (command line is matched in memory only, never
+// returned or stored). config: known config locations only — the wizard
+// never accepts a client-supplied file path.
+export const KNOWN_APPS = [
+  { id: 'dsh', name: 'DeepSeek Harness (DSH)', category: 'agent', protocol: 'chat',
+    process: /deepseek[-_ ]?harness|\bdsh\b|dsh-(app|server)/i,
+    config: h => [path.join(h, '.dsh-beta'), path.join(h, '.dsh')],
+    index: h => [path.join(h, '.dsh-beta', 'session-index.jsonl'), path.join(h, '.dsh', 'session-index.jsonl')] },
+  { id: 'codex', name: 'Codex', category: 'agent', protocol: 'responses',
+    process: /\bcodex\b/i,
+    config: h => [path.join(h, '.codex', 'config.toml')],
+    index: h => [path.join(h, '.codex', 'session_index.jsonl')] },
+  { id: 'orca', name: 'Orca', category: 'agent', protocol: 'chat',
+    process: /\borca\b/i,
+    config: h => [path.join(h, 'AppData', 'Roaming', 'orca'), path.join(h, '.orca'), path.join(h, '.config', 'orca')],
+    index: h => [path.join(h, 'AppData', 'Roaming', 'orca', 'session-index.jsonl'), path.join(h, '.orca', 'session-index.jsonl')] },
+  { id: 'claude-code', name: 'Claude Code', category: 'agent', protocol: 'anthropic',
+    process: /claude[-_ ]?code|\bclaude\b/i,
+    config: h => [path.join(h, '.claude', 'settings.json'), path.join(h, '.claude.json')],
+    index: h => [path.join(h, '.claude', 'session-index.jsonl')] },
+  { id: 'gemini-cli', name: 'Gemini CLI', category: 'agent', protocol: 'gemini',
+    process: /gemini[-_ ]?cli|\bgemini\b/i,
+    config: h => [path.join(h, '.gemini', 'settings.json')],
+    index: h => [path.join(h, '.gemini', 'session-index.jsonl')] },
+  { id: 'chatbox', name: 'Chatbox', category: 'chat', protocol: 'chat',
+    process: /chatbox/i,
+    config: h => [path.join(h, 'AppData', 'Roaming', 'Chatbox'), path.join(h, '.config', 'Chatbox'),
+      path.join(h, 'Library', 'Application Support', 'Chatbox')],
+    index: () => [] },
+  { id: 'cherry-studio', name: 'Cherry Studio', category: 'chat', protocol: 'chat',
+    process: /cherry[-_ ]?studio/i,
+    config: h => [path.join(h, 'AppData', 'Roaming', 'CherryStudio'), path.join(h, '.config', 'CherryStudio'),
+      path.join(h, 'Library', 'Application Support', 'CherryStudio')],
+    index: () => [] },
+  { id: 'cursor', name: 'Cursor', category: 'ide', protocol: 'chat',
+    process: /\bcursor\b/i,
+    config: h => [path.join(h, 'AppData', 'Roaming', 'Cursor', 'User', 'settings.json'),
+      path.join(h, '.config', 'Cursor', 'User', 'settings.json')],
+    index: () => [] },
+  { id: 'continue', name: 'Continue (IDE)', category: 'ide', protocol: 'chat',
+    process: /\bcontinue\b/i,
+    config: h => [path.join(h, '.continue', 'config.json'), path.join(h, '.continue', 'config.yaml'),
+      path.join(h, '.continue', 'config.yml')],
+    index: () => [] },
+  { id: 'obsidian', name: 'Obsidian', category: 'writing', protocol: 'chat',
+    process: /obsidian/i, config: () => [], index: () => [] },
+];
+export const appById = id => KNOWN_APPS.find(a => a.id === id) || null;
+
+// ---------- process listing (mockable) ----------
+export function parseWindowsProcesses(text) {
+  const t = String(text || '').trim();
+  if (!t) return [];
+  try {
+    const j = JSON.parse(t);
+    return (Array.isArray(j) ? j : [j]).map(p => ({
+      pid: +p.Id || +p.pid || null, name: clean(p.ProcessName || p.name, 80),
+      title: clean(p.MainWindowTitle || p.title, 120), args: '' })).filter(p => p.name);
+  } catch { /* fall through to tasklist CSV */ }
+  const out = [];
+  for (const line of t.split(/\r?\n/)) {
+    const cells = [...line.matchAll(/"((?:[^"]|"")*)"/g)].map(m => m[1].replace(/""/g, '"'));
+    if (cells.length >= 2 && /^\d+$/.test(cells[1]))
+      out.push({ pid: +cells[1], name: clean(cells[0].replace(/\.exe$/i, ''), 80),
+        title: clean(cells.at(-1) === cells[0] ? '' : cells.at(-1), 120), args: '' });
+  }
+  return out;
+}
+export function parsePosixProcesses(text) {
+  const out = [];
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const m = line.match(/^\s*(\d+)\s+(\S+)\s*(.*)$/);
+    if (m) out.push({ pid: +m[1], name: clean(path.basename(m[2]), 80), title: '', args: m[3] || '' });
+  }
+  return out;
+}
+const run = (execFileImpl, file, args) => new Promise(resolve => {
+  try {
+    execFileImpl(file, args, { timeout: 8000, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
+      (err, stdout) => resolve(err ? '' : String(stdout || '')));
+  } catch { resolve(''); }
+});
+export async function listProcesses({ platform = process.platform, execFileImpl = execFile, processList = null } = {}) {
+  if (Array.isArray(processList)) return processList;
+  if (platform === 'win32') {
+    const ps = await run(execFileImpl, 'powershell.exe', ['-NoProfile', '-Command',
+      'Get-Process | Select-Object Id,ProcessName,MainWindowTitle | ConvertTo-Json -Compress']);
+    const parsed = parseWindowsProcesses(ps);
+    if (parsed.length) return parsed;
+    return parseWindowsProcesses(await run(execFileImpl, 'tasklist.exe', ['/v', '/fo', 'csv', '/nh']));
+  }
+  return parsePosixProcesses(await run(execFileImpl, 'ps', ['-eo', 'pid=,comm=,args=']));
+}
+export function matchRunningApps(processes) {
+  const found = new Map();
+  for (const p of processes || []) {
+    const hay = `${p.name || ''} ${p.title || ''} ${p.args || ''}`;
+    for (const app of KNOWN_APPS) {
+      if (!app.process.test(hay)) continue;
+      // A bare "node" hosting many tools only counts when its command line
+      // or window title names the app (already in hay); the generic shell
+      // names themselves never match the patterns above.
+      const g = found.get(app.id) ?? { id: app.id, name: app.name, category: app.category,
+        protocol: app.protocol, pids: [], windowTitle: '' };
+      if (p.pid && !g.pids.includes(p.pid)) g.pids.push(p.pid);
+      if (!g.windowTitle && p.title) g.windowTitle = clean(p.title, 120);
+      found.set(app.id, g);
+    }
+  }
+  return [...found.values()];
+}
+
+// ---------- existing config reading (no secret values) ----------
+const BASE_KEYS = ['baseUrl', 'baseURL', 'base_url', 'apiBase', 'api_base', 'api_base_url', 'endpoint', 'url'];
+const MODEL_KEYS = ['model', 'modelName', 'model_name', 'defaultModel', 'default_model'];
+const PROTO_KEYS = ['wire_api', 'wireApi', 'protocol', 'apiType', 'api_type', 'type'];
+const PROVIDER_KEYS = ['provider', 'providerName', 'name', 'id'];
+const SECRET_FILE = /secret|credential|token|auth|password|\.env/i;
+const SKIP_DIR = /^(node_modules|cache|caches|logs?|sessions?|conversations?|history|tmp|temp)$/i;
+const CONFIG_FILE = /(config|profile|provider|settings|model)/i;
+
+function profileId(appId, file, fieldPath, baseUrl) {
+  return crypto.createHash('sha256').update([appId, file, fieldPath.join('.'), baseUrl].join('|'))
+    .digest('hex').slice(0, 16);
+}
+function mkProfile(app, file, format, fieldPath, baseUrl, ctx = {}) {
+  return { id: profileId(app.id, file, fieldPath, baseUrl), appId: app.id,
+    provider: clean(ctx.provider || '', 80) || null,
+    model: clean(ctx.model || '', 120) || null,
+    protocol: normalizeProtocol(ctx.protocol, baseUrl, app.protocol),
+    baseUrl, configFile: file, format, field: fieldPath.join('.'), fieldPath };
+}
+function jsonProfiles(app, file, data) {
+  const out = [];
+  const walk = (node, trail, inherited) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach((v, i) => walk(v, [...trail, String(i)], inherited)); return; }
+    const ctx = { ...inherited };
+    for (const k of MODEL_KEYS) if (typeof node[k] === 'string' && node[k]) ctx.model = node[k];
+    for (const k of PROTO_KEYS) if (typeof node[k] === 'string' && node[k]) ctx.protocol = node[k];
+    for (const k of PROVIDER_KEYS) if (typeof node[k] === 'string' && node[k] && k !== 'id') { ctx.provider = node[k]; break; }
+    if (!ctx.provider && trail.length && !/^\d+$/.test(trail.at(-1))) ctx.provider = trail.at(-1);
+    for (const k of BASE_KEYS) {
+      const v = node[k];
+      if (typeof v === 'string' && isHttpUrl(v) && (k !== 'url' || ctx.model || ctx.provider))
+        out.push(mkProfile(app, file, 'json', [...trail, k], v, ctx));
+    }
+    // Claude Code style: env.ANTHROPIC_BASE_URL / env.ANTHROPIC_MODEL
+    if (node.env && typeof node.env === 'object') {
+      const v = node.env.ANTHROPIC_BASE_URL;
+      if (typeof v === 'string' && isHttpUrl(v))
+        out.push(mkProfile(app, file, 'json', [...trail, 'env', 'ANTHROPIC_BASE_URL'], v,
+          { ...ctx, model: node.env.ANTHROPIC_MODEL || ctx.model, protocol: 'anthropic' }));
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (/key|secret|token|password|auth/i.test(k)) continue; // never descend into secret-bearing fields
+      walk(v, [...trail, k], ctx);
+    }
+  };
+  walk(data, [], {});
+  return out;
+}
+const tomlValue = raw => {
+  const s = String(raw || '').trim();
+  const m = s.match(/^"([^"]*)"|^'([^']*)'/);
+  return m ? (m[1] ?? m[2]) : s.split('#')[0].trim();
+};
+function tomlSections(text) {
+  const sections = [{ name: '', values: {} }];
+  for (const line of String(text).split(/\r?\n/)) {
+    const sec = line.match(/^\s*\[([^\]]+)\]\s*$/);
+    if (sec) { sections.push({ name: sec[1].trim(), values: {} }); continue; }
+    const kv = line.match(/^\s*([A-Za-z0-9_-]+)\s*=\s*(.+?)\s*$/);
+    if (kv) sections.at(-1).values[kv[1]] = tomlValue(kv[2]);
+  }
+  return sections;
+}
+function tomlProfiles(app, file, text) {
+  const sections = tomlSections(text);
+  const top = sections[0].values;
+  const out = [];
+  for (const sec of sections) {
+    const base = BASE_KEYS.map(k => [k, sec.values[k]]).find(([, v]) => v && isHttpUrl(v));
+    if (!base) continue;
+    const provider = sec.name.split('.').at(-1) || top.model_provider || null;
+    out.push(mkProfile(app, file, 'toml', [...(sec.name ? [sec.name] : []), base[0]], base[1], {
+      provider, model: MODEL_KEYS.map(k => sec.values[k]).find(Boolean) || top.model || null,
+      protocol: PROTO_KEYS.map(k => sec.values[k]).find(Boolean) || null,
+      active: !!top.model_provider && provider === top.model_provider }));
+  }
+  return out;
+}
+function yamlProfiles(app, file, text) {
+  const out = []; const stack = []; // {indent,key}
+  let sibling = {};
+  for (const line of String(text).split(/\r?\n/)) {
+    const m = line.match(/^(\s*)(?:-\s*)?([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/);
+    if (!m) continue;
+    const indent = m[1].length, key = m[2], value = tomlValue(m[3]);
+    while (stack.length && stack.at(-1).indent >= indent) stack.pop();
+    if (!value) { stack.push({ indent, key }); sibling = {}; continue; }
+    sibling[key] = value;
+    if (BASE_KEYS.includes(key) && isHttpUrl(value)) {
+      const trail = [...stack.map(s => s.key), key];
+      out.push(mkProfile(app, file, 'yaml', trail, value, {
+        provider: PROVIDER_KEYS.map(k => sibling[k]).find(Boolean) || stack.at(-1)?.key || null,
+        model: MODEL_KEYS.map(k => sibling[k]).find(Boolean) || null,
+        protocol: PROTO_KEYS.map(k => sibling[k]).find(Boolean) || null }));
+    }
+  }
+  return out;
+}
+function collectConfigFiles(target, depth = 0, out = []) {
+  if (out.length >= 200 || depth > 3) return out;
+  let st; try { st = fs.statSync(target); } catch { return out; }
+  if (st.isFile()) {
+    if (st.size <= 2 * 1024 * 1024 && !SECRET_FILE.test(path.basename(target))) out.push(target);
+    return out;
+  }
+  if (!st.isDirectory()) return out;
+  let names = []; try { names = fs.readdirSync(target); } catch { return out; }
+  for (const name of names) {
+    if (SKIP_DIR.test(name) || SECRET_FILE.test(name)) continue;
+    const full = path.join(target, name);
+    let s; try { s = fs.statSync(full); } catch { continue; }
+    if (s.isDirectory()) collectConfigFiles(full, depth + 1, out);
+    else if (/\.(json|toml|ya?ml)$/i.test(name) && (depth === 0 || CONFIG_FILE.test(name))
+      && s.size <= 2 * 1024 * 1024) out.push(full);
+    if (out.length >= 200) break;
+  }
+  return out;
+}
+export function readAppProfiles(app, home) {
+  const profiles = [], files = [];
+  for (const target of app.config(home)) {
+    for (const file of collectConfigFiles(target)) {
+      let text; try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
+      files.push(file);
+      try {
+        if (/\.json$/i.test(file)) profiles.push(...jsonProfiles(app, file, JSON.parse(text)));
+        else if (/\.toml$/i.test(file)) profiles.push(...tomlProfiles(app, file, text));
+        else profiles.push(...yamlProfiles(app, file, text));
+      } catch { /* unreadable/invalid config: skip, never guess */ }
+    }
+  }
+  const seen = new Set();
+  return { configFiles: files,
+    profiles: profiles.filter(p => { const k = p.configFile + '|' + p.field; return seen.has(k) ? false : seen.add(k); }) };
+}
+// Existing conversation titles only (index metadata; bodies never read).
+export function readConversationTitles(app, home, limit = 20) {
+  const out = [];
+  for (const file of app.index(home)) {
+    let text; try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      try {
+        const j = JSON.parse(line);
+        const title = clean(j.thread_name || j.title || j.name || '', 120);
+        if (title) out.push({ id: clean(j.id || j.thread_id || title, 80), title,
+          updatedAt: j.updated_at || j.updatedAt || null });
+      } catch { /* skip malformed index lines */ }
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}
+
+// ---------- plan / apply / restore ----------
+export function buildConnectPlan({ app, profile, gatewayPort, conversation = null }) {
+  if (!app || !profile) return { ok: false, error: 'app and profile required' };
+  if (!isHttpUrl(profile.baseUrl)) return { ok: false, error: 'existing base_url is not an http(s) URL' };
+  if (isGatewayUrl(profile.baseUrl, gatewayPort))
+    return { ok: false, alreadyConnected: true,
+      error: 'already pointing at this gateway; its original provider can no longer be read from the app config' };
+  const model = profile.model || null;
+  return { ok: true, kind: 'auto', appId: app.id, appName: app.name, profileId: profile.id,
+    provider: profile.provider, model, protocol: profile.protocol,
+    conversation: conversation ? { id: clean(conversation.id, 80), title: clean(conversation.title, 120) } : null,
+    change: { file: profile.configFile, format: profile.format, field: profile.field,
+      fieldPath: profile.fieldPath, from: profile.baseUrl, to: gatewayBaseUrl(gatewayPort, profile.protocol) },
+    upstream: { name: model, upstreamModel: model, protocol: profile.protocol, baseUrl: profile.baseUrl,
+      provider: profile.provider, sourceApp: app.id },
+    restore: { file: profile.configFile, field: profile.field, value: profile.baseUrl },
+    notes: [
+      'third-party provider kept: gateway upstream = the app\u2019s current provider; keep using the original model',
+      'the app\u2019s own key stays in the app and is passed through (chat/responses/anthropic); no key is read or copied',
+      'the running app may need a restart or provider reload before the new baseURL takes effect',
+      ...(profile.protocol === 'gemini' || profile.protocol === 'ollama'
+        ? ['gemini/ollama entrances do not pass client keys through; configure a gateway credential reference for the upstream if it needs a key'] : []),
+      ...(!model ? ['no model found in the app config; fill the model name before applying'] : []),
+    ] };
+}
+export function buildManualPlan({ appId = 'other', appName = '', baseUrl, model, protocol = 'chat', gatewayPort }) {
+  if (!isHttpUrl(baseUrl)) return { ok: false, error: 'existing provider base URL must be http(s)' };
+  if (isGatewayUrl(baseUrl, gatewayPort)) return { ok: false, alreadyConnected: true, error: 'that URL is this gateway itself' };
+  if (!clean(model)) return { ok: false, error: 'model name required' };
+  const proto = normalizeProtocol(protocol, baseUrl);
+  return { ok: true, kind: 'manual', appId, appName: clean(appName, 80) || appId, profileId: null,
+    provider: null, model: clean(model, 120), protocol: proto, conversation: null,
+    change: { file: null, format: null, field: 'baseURL (edit in the app yourself)',
+      fieldPath: [], from: baseUrl, to: gatewayBaseUrl(gatewayPort, proto) },
+    upstream: { name: clean(model, 120), upstreamModel: clean(model, 120), protocol: proto,
+      baseUrl, provider: null, sourceApp: appId },
+    restore: { file: null, field: 'baseURL', value: baseUrl },
+    notes: ['manual path: gateway upstream is set for you; change the app baseURL to the gateway address yourself',
+      'to restore, put the original base URL back in the app'] };
+}
+function setJsonValue(file, fieldPath, expected, next) {
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  let node = data;
+  for (const k of fieldPath.slice(0, -1)) node = node?.[k];
+  const last = fieldPath.at(-1);
+  if (!node || node[last] !== expected) return { ok: false, error: 'config changed since preview; re-run detection' };
+  node[last] = next;
+  fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
+  return { ok: true };
+}
+function setLineValue(file, format, fieldPath, expected, next) {
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+  const key = fieldPath.at(-1);
+  const section = format === 'toml' && fieldPath.length > 1 ? fieldPath.slice(0, -1).join('.') : null;
+  let inSection = !section;
+  for (let i = 0; i < lines.length; i++) {
+    if (format === 'toml') {
+      const sec = lines[i].match(/^\s*\[([^\]]+)\]\s*$/);
+      if (sec) { inSection = sec[1].trim() === section; continue; }
+    }
+    if (!inSection) continue;
+    const m = format === 'toml'
+      ? lines[i].match(new RegExp(`^(\\s*${key}\\s*=\\s*)("[^"]*"|'[^']*'|\\S+)(.*)$`))
+      : lines[i].match(new RegExp(`^(\\s*(?:-\\s*)?${key}\\s*:\\s*)("[^"]*"|'[^']*'|\\S+)(.*)$`));
+    if (!m || tomlValue(m[2]) !== expected) continue;
+    const quoted = m[2].startsWith("'") ? `'${next}'` : `"${next}"`;
+    lines[i] = m[1] + quoted + (m[3] || '');
+    fs.writeFileSync(file, lines.join('\n'));
+    return { ok: true };
+  }
+  return { ok: false, error: 'config changed since preview; re-run detection' };
+}
+export function writeConfigField(change, next) {
+  if (!change?.file) return { ok: false, error: 'no config file in this plan (manual path)' };
+  try {
+    return change.format === 'json'
+      ? setJsonValue(change.file, change.fieldPath, change.from, next)
+      : setLineValue(change.file, change.format, change.fieldPath, change.from, next);
+  } catch (e) { return { ok: false, error: clean(e.message, 200) }; }
+}
+// Point the gateway upstream at the preserved third-party provider. Later
+// provider switches happen here in the panel; the app is not touched again.
+export function upsertUpstreamModel(cfg, upstream) {
+  if (!upstream?.name || !isHttpUrl(upstream.baseUrl)) return { ok: false, error: 'upstream model and base URL required' };
+  cfg.models ??= [];
+  let m = cfg.models.find(x => x.name === upstream.name);
+  if (!m) { m = { name: upstream.name }; cfg.models.push(m); }
+  m.upstreamModel = upstream.upstreamModel || upstream.name;
+  m.protocol = upstream.protocol || 'chat';
+  m.baseUrl = upstream.baseUrl;
+  m.enabled = true;
+  if (upstream.provider) m.provider = upstream.provider;
+  if (upstream.sourceApp) m.sourceApp = upstream.sourceApp;
+  return { ok: true, model: { name: m.name, upstreamModel: m.upstreamModel, protocol: m.protocol, baseUrl: m.baseUrl } };
+}
+export function applyConnectPlan(cfg, plan) {
+  if (!plan?.ok) return { ok: false, error: plan?.error || 'invalid plan' };
+  if (!plan.upstream?.name) return { ok: false, error: 'model name unknown; use the manual path and fill it in' };
+  if (plan.kind === 'auto') {
+    const w = writeConfigField(plan.change, plan.change.to);
+    if (!w.ok) return w;
+  }
+  const up = upsertUpstreamModel(cfg, plan.upstream);
+  if (!up.ok) { // roll the app config back if the gateway side failed
+    if (plan.kind === 'auto') writeConfigField({ ...plan.change, from: plan.change.to }, plan.change.from);
+    return up;
+  }
+  cfg.connections ??= [];
+  const record = { id: crypto.randomBytes(8).toString('hex'), at: Date.now(), kind: plan.kind,
+    appId: plan.appId, appName: plan.appName, provider: plan.provider, model: plan.model,
+    protocol: plan.protocol, conversation: plan.conversation,
+    file: plan.change.file, format: plan.change.format, field: plan.change.field,
+    fieldPath: plan.change.fieldPath, originalBaseUrl: plan.change.from, gatewayBaseUrl: plan.change.to };
+  cfg.connections = cfg.connections.filter(c => !(c.appId === record.appId && c.file === record.file && c.field === record.field));
+  cfg.connections.push(record);
+  return { ok: true, connection: record, upstream: up.model };
+}
+export function restoreConnection(cfg, connectionId) {
+  const record = (cfg.connections || []).find(c => c.id === connectionId);
+  if (!record) return { ok: false, error: 'connection record not found' };
+  if (record.kind === 'auto' && record.file) {
+    const w = writeConfigField({ file: record.file, format: record.format, fieldPath: record.fieldPath,
+      from: record.gatewayBaseUrl }, record.originalBaseUrl);
+    if (!w.ok) return w;
+  }
+  cfg.connections = cfg.connections.filter(c => c.id !== connectionId);
+  return { ok: true, restored: { appId: record.appId, file: record.file, field: record.field,
+    value: record.originalBaseUrl, manual: record.kind !== 'auto' } };
+}
+
+// ---------- top-level discovery ----------
+export async function discoverApps({ home, platform = process.platform, execFileImpl, processList = null } = {}) {
+  const h = home || process.env.HOME || process.env.USERPROFILE || '';
+  const processes = await listProcesses({ platform, execFileImpl, processList });
+  const running = matchRunningApps(processes);
+  const enrich = entry => {
+    const app = appById(entry.id);
+    const { profiles, configFiles } = readAppProfiles(app, h);
+    return { ...entry, running: !!entry.pids, profiles,
+      conversations: readConversationTitles(app, h), configFiles };
+  };
+  const runningApps = running.map(enrich);
+  const runningIds = new Set(runningApps.map(a => a.id));
+  const installedApps = KNOWN_APPS.filter(a => !runningIds.has(a.id))
+    .map(app => enrich({ id: app.id, name: app.name, category: app.category, protocol: app.protocol }))
+    .filter(a => a.configFiles.length || a.profiles.length);
+  const autoSelect = runningApps.find(a => a.profiles.length) || runningApps[0]
+    || installedApps.find(a => a.profiles.length) || installedApps[0] || null;
+  return { running: runningApps, installed: installedApps,
+    autoSelectId: autoSelect?.id || null,
+    reason: runningApps.length ? null
+      : 'no known model software process was detected (it may be closed, running under a generic host process, or not in the known list); pick the software manually and fill in its current provider base URL and model',
+    knownApps: KNOWN_APPS.map(a => ({ id: a.id, name: a.name, category: a.category, protocol: a.protocol })) };
+}
+export function findProfile(discovery, appId, profileId) {
+  const app = [...(discovery?.running || []), ...(discovery?.installed || [])].find(a => a.id === appId);
+  if (!app) return { app: null, profile: null };
+  const profile = profileId ? app.profiles.find(p => p.id === profileId) : app.profiles[0];
+  return { app: appById(appId), profile: profile || null, entry: app };
+}
