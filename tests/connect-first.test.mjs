@@ -44,7 +44,7 @@ check('Q1 stats.connected 反映 connections 记录', async () => {
   assert.equal(g.stats().connected, false);
   c.connections = [{ id: 'x', appId: 'codex' }];
   assert.equal(g.stats().connected, true);
-  assert.equal(g.stats().version, '0.8.2');
+  assert.equal(g.stats().version, '0.8.3');
 });
 
 // ---- Q2 activity classification ----

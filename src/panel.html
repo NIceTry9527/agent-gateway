@@ -273,7 +273,18 @@ body.panel-locked #connectLockNote{display:block}
 .connect-card{line-height:1.6}.connect-card select{max-width:100%}
 .connect-card footer{border-top:1px solid var(--border);padding-top:14px;margin-top:16px}
 .connect-card footer button:last-child{margin-left:auto}
-#wizardActiveList{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin:10px 0}
+#wizardActiveList{display:flex;flex-direction:column;gap:12px;margin:10px 0}
+.app-group{border:1px solid var(--border);border-radius:16px;background:var(--card);overflow:hidden}
+.app-group-head{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;width:100%;text-align:left;
+border:0;border-radius:0;background:var(--inset);padding:10px 14px;box-shadow:none;color:var(--text)}
+.app-group-head:hover{transform:none;border-color:transparent}
+.app-group-head .app-name{font-weight:800;font-size:15px}
+.app-group-head .chev{margin-left:auto;color:var(--muted);font-weight:700;transition:transform .25s var(--spring)}
+.app-group.collapsed .app-group-head .chev{transform:rotate(-90deg)}
+.app-group-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:12px}
+.app-group.collapsed .app-group-body{display:none}
+.app-group .chip.conn{border-color:rgba(52,199,89,.6);color:var(--green)}
+.app-group .chip.notconn{color:var(--muted)}
 .active-conv{border:1px solid var(--border);border-radius:14px;padding:11px 13px;cursor:pointer;background:var(--inset)}
 .active-conv:hover{border-color:var(--border-strong)}
 .active-conv.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -336,7 +347,7 @@ body.panel-locked #connectLockNote{display:block}
 <div class="toolbar"><span id="wizardScanStatus" class="muted" data-i18n="wizardScanning">正在自动扫描正在运行的软件与对话…</span>
 <label><input type="checkbox" id="wizardAutoFollow" checked> <span data-i18n="wizardAutoFollow">自动跟随正在跑的对话</span></label>
 <button id="wizardRescan" data-i18n="wizardRescan">立即重新扫描</button></div>
-<div class="k" data-i18n="wizardActiveTitle">正在跑 / 最近的对话（全部列出，点选切换）</div>
+<div class="k" data-i18n="wizardActiveTitle">正在跑 / 最近的对话（按软件分组，点选切换）</div>
 <div id="wizardActiveList"></div>
 <div class="toolbar"><label data-i18n="wizardRunning">正在运行 / 已安装</label><select id="wizardRunning" aria-label="running"></select></div>
 <div class="toolbar"><label data-i18n="wizardProfile">现有供应商配置</label><select id="wizardProfile" aria-label="profile"></select></div>
@@ -593,7 +604,7 @@ eventsTitle:'事件 / 异常通知',thanksTitle:'关于 · 特别感谢 / Specia
 thanksBody:'本版本未借用第三方代码（零运行时依赖，图表为手写 Canvas）。后续借用开源项目时将在此逐个列出项目、作者、许可证、借用内容与仓库完整网址。',
 billTitle:'费用明细',billNote:'理论费用按配置单价与倍率计算，仅供参考；实际计费规则以服务方说明为准。',close:'关闭',
 confirmSwitchTitle:'确认切换模型？',switch:'切换',dontSwitch:'不切换',probing:'探测中…',wizardTest:'本地自检',wizardDone:'完成，进入监控墙',
-paletteSearch:'搜索功能…',secTabsLabel:'面板分区',secConnect:'接入',connectLockNote:'尚未接入任何软件：先在「接入」页完成接入，监控墙、费用对账、数据洞察等数据区才会解锁。',wizardScanning:'正在自动扫描正在运行的软件与对话…',wizardAutoFollow:'自动跟随正在跑的对话',wizardRescan:'立即重新扫描',wizardActiveTitle:'正在跑 / 最近的对话（全部列出，点选切换）',wizardScanLine:'已扫描 {time} · 正在跑 {n} 个对话 · 每 5 秒自动刷新',wizardStateRunning:'正在跑',wizardStateRecent:'最近活跃',wizardStateIdle:'空闲',wizardNoActive:'还没发现正在跑的对话：打开 DSH/Codex/Orca 等软件并开始一个对话，这里会自动出现。',wizardConnectThis:'接入这个',wizardSelected:'已选中',secOverview:'监控墙',secBilling:'费用对账',secInsights:'数据洞察',secAudit:'审计预检',secOptimize:'优化与拆分',secSettings:'设置',viewMonitor:'监控墙',viewRing:'圆环',ringTitle:'核心圆环',ringQuota:'额度剩余',ringMore:'更多',ringSettings:'设置与清理',swipeHint:'横滑 / 方向键切换视图 · 双击空白处切换',ringCostNote:'理论费用，仅供参考',ringTtftNote:'首字延迟',ringTpsNote:'流式输出速度',cmdViewMonitor:'切换到监控墙',cmdViewRing:'切换到圆环视图',themeToggle:'切换深色 / 浅色',cmdTheme:'切换深色 / 浅色主题',
+paletteSearch:'搜索功能…',secTabsLabel:'面板分区',secConnect:'接入',connectLockNote:'尚未接入任何软件：先在「接入」页完成接入，监控墙、费用对账、数据洞察等数据区才会解锁。',wizardScanning:'正在自动扫描正在运行的软件与对话…',wizardAutoFollow:'自动跟随正在跑的对话',wizardRescan:'立即重新扫描',wizardActiveTitle:'正在跑 / 最近的对话（按软件分组，点选切换）',wizardGroupRunning:'{n} 个正在跑',wizardGroupTotal:'共 {n} 个对话',wizardGroupConnected:'已接入',wizardGroupNotConnected:'未接入',wizardGroupToggle:'展开/折叠 {name} 分组',wizardScanLine:'已扫描 {time} · 正在跑 {n} 个对话 · 每 5 秒自动刷新',wizardStateRunning:'正在跑',wizardStateRecent:'最近活跃',wizardStateIdle:'空闲',wizardNoActive:'还没发现正在跑的对话：打开 DSH/Codex/Orca 等软件并开始一个对话，这里会自动出现。',wizardConnectThis:'接入这个',wizardSelected:'已选中',secOverview:'监控墙',secBilling:'费用对账',secInsights:'数据洞察',secAudit:'审计预检',secOptimize:'优化与拆分',secSettings:'设置',viewMonitor:'监控墙',viewRing:'圆环',ringTitle:'核心圆环',ringQuota:'额度剩余',ringMore:'更多',ringSettings:'设置与清理',swipeHint:'横滑 / 方向键切换视图 · 双击空白处切换',ringCostNote:'理论费用，仅供参考',ringTtftNote:'首字延迟',ringTpsNote:'流式输出速度',cmdViewMonitor:'切换到监控墙',cmdViewRing:'切换到圆环视图',themeToggle:'切换深色 / 浅色',cmdTheme:'切换深色 / 浅色主题',
 subLine:'v{version} · 运行 {sec}s · 并发 {running} · 排队 {queued} · 内存 {rss}MB · {backend}',
 kpiModel:'当前模型',kpiCache:'缓存命中',kpiContext:'上下文占用',kpiTodayCost:'今日费用',kpiTtft:'首字 TTFT',kpiTps:'出字速度',kpiAnomalies:'近1小时异常',
 tokUncached:'未缓存输入',tokCached:'缓存命中',tokOutput:'输出',tokReasoning:'推理',
@@ -692,7 +703,7 @@ eventsTitle:'Events / Notifications',thanksTitle:'About · Special Thanks',
 thanksBody:'This version uses no third-party code (zero runtime dependencies, hand-written Canvas charts). If open-source code is adopted later, each project, author, license, borrowed part and full repository URL will be listed here.',
 billTitle:'Cost detail',billNote:'Theoretical cost is calculated from configured unit prices and ratio, for reference only; actual billing rules are as stated by the provider.',close:'Close',
 confirmSwitchTitle:'Switch model?',switch:'Switch',dontSwitch:'Keep current',probing:'Checking…',wizardTest:'Run local check',wizardDone:'Done, go to Monitor',
-paletteSearch:'Search features…',secTabsLabel:'Panel sections',secConnect:'Connect',connectLockNote:'No software connected yet: finish connecting on the Connect tab first; Monitor, Billing, Insights and other data sections unlock after that.',wizardScanning:'Auto-scanning running software and conversations…',wizardAutoFollow:'Auto-follow the running conversation',wizardRescan:'Rescan now',wizardActiveTitle:'Running / recent conversations (all listed, click to switch)',wizardScanLine:'Scanned {time} · {n} conversation(s) running · auto-refresh every 5s',wizardStateRunning:'running',wizardStateRecent:'recently active',wizardStateIdle:'idle',wizardNoActive:'No running conversation found yet: open DSH/Codex/Orca and start a conversation; it will appear here automatically.',wizardConnectThis:'Connect this',wizardSelected:'selected',secOverview:'Monitor',secBilling:'Billing',secInsights:'Insights',secAudit:'Audit',secOptimize:'Optimize & split',secSettings:'Settings',viewMonitor:'Monitor',viewRing:'Rings',ringTitle:'Activity rings',ringQuota:'Quota left',ringMore:'More',ringSettings:'Settings & cleanup',swipeHint:'Swipe or use arrow keys to switch views · double-click empty space',ringCostNote:'Theoretical cost, for reference only',ringTtftNote:'Time to first token',ringTpsNote:'Streaming output speed',cmdViewMonitor:'Switch to monitor view',cmdViewRing:'Switch to rings view',themeToggle:'Toggle dark / light',cmdTheme:'Toggle dark / light theme',
+paletteSearch:'Search features…',secTabsLabel:'Panel sections',secConnect:'Connect',connectLockNote:'No software connected yet: finish connecting on the Connect tab first; Monitor, Billing, Insights and other data sections unlock after that.',wizardScanning:'Auto-scanning running software and conversations…',wizardAutoFollow:'Auto-follow the running conversation',wizardRescan:'Rescan now',wizardActiveTitle:'Running / recent conversations (grouped by software, click to switch)',wizardGroupRunning:'{n} running',wizardGroupTotal:'{n} conversation(s)',wizardGroupConnected:'connected',wizardGroupNotConnected:'not connected',wizardGroupToggle:'Expand/collapse {name} group',wizardScanLine:'Scanned {time} · {n} conversation(s) running · auto-refresh every 5s',wizardStateRunning:'running',wizardStateRecent:'recently active',wizardStateIdle:'idle',wizardNoActive:'No running conversation found yet: open DSH/Codex/Orca and start a conversation; it will appear here automatically.',wizardConnectThis:'Connect this',wizardSelected:'selected',secOverview:'Monitor',secBilling:'Billing',secInsights:'Insights',secAudit:'Audit',secOptimize:'Optimize & split',secSettings:'Settings',viewMonitor:'Monitor',viewRing:'Rings',ringTitle:'Activity rings',ringQuota:'Quota left',ringMore:'More',ringSettings:'Settings & cleanup',swipeHint:'Swipe or use arrow keys to switch views · double-click empty space',ringCostNote:'Theoretical cost, for reference only',ringTtftNote:'Time to first token',ringTpsNote:'Streaming output speed',cmdViewMonitor:'Switch to monitor view',cmdViewRing:'Switch to rings view',themeToggle:'Toggle dark / light',cmdTheme:'Toggle dark / light theme',
 subLine:'v{version} · up {sec}s · running {running} · queued {queued} · memory {rss}MB · {backend}',
 kpiModel:'Current model',kpiCache:'Cache hit',kpiContext:'Context used',kpiTodayCost:'Cost today',kpiTtft:'TTFT',kpiTps:'Output speed',kpiAnomalies:'Anomalies (1h)',
 tokUncached:'Uncached input',tokCached:'Cache hit',tokOutput:'Output',tokReasoning:'Reasoning',
@@ -1241,14 +1252,55 @@ function wizardSelectAppConv(appId,conversationId,manual){
  if(appId&&[...sel.options].some(o=>o.value===appId)&&sel.value!==appId){sel.value=appId;wizardFillProfiles(conversationId)}
  else if(conversationId)$('wizardConversation').value=conversationId;
  renderWizardActive();}
+/* v0.8.3: group running/recent conversations by software (DSH group,
+   Codex group, Orca group, ...) instead of one flat pile. Group header
+   shows software name, running count and connection status, and folds. */
+let wizardGroupCollapsed={};
+function groupWizardActive(list){
+ const groups=new Map();
+ list.forEach((c,i)=>{
+  const key=c.appId||c.appName||'other';
+  if(!groups.has(key))groups.set(key,{key,appId:c.appId||null,appName:c.appName||c.appId||'—',items:[]});
+  groups.get(key).items.push({c,i})});
+ const conns=wizardDiscovery?.connections||S?.connections||[];
+ const connectedIds=new Set(conns.map(x=>x.appId).filter(Boolean));
+ const apps=new Map(wizardApps().map(a=>[a.id,a]));
+ const out=[...groups.values()].map(g=>({...g,
+  running:g.items.filter(x=>x.c.running||x.c.state==='running').length,
+  total:g.items.length,
+  latest:Math.max(0,...g.items.map(x=>x.c.updatedMs||0)),
+  connected:g.appId?connectedIds.has(g.appId):false,
+  appRunning:g.appId?apps.get(g.appId)?.running===true:g.items.some(x=>x.c.running)}));
+ out.sort((a,b)=>b.running-a.running||b.latest-a.latest||a.appName.localeCompare(b.appName));
+ return out}
 function renderWizardActive(){
  const list=wizardDiscovery?.activeConversations||[];
  const curApp=$('wizardRunning').value,curConv=$('wizardConversation').value;
- $('wizardActiveList').innerHTML=list.length?list.map((c,i)=>`<div class="active-conv ${c.appId===curApp&&c.conversationId===curConv?'sel':''}" data-active="${i}" role="button" tabindex="0">
+ if(!list.length){$('wizardActiveList').innerHTML=`<div class="muted">${escHtml(t('wizardNoActive'))}</div>`;return}
+ const groups=groupWizardActive(list);
+ $('wizardActiveList').innerHTML=groups.map(g=>{
+  const hasSelected=g.items.some(x=>x.c.appId===curApp&&x.c.conversationId===curConv);
+  const collapsed=wizardGroupCollapsed[g.key]===true;
+  const cards=g.items.map(({c,i})=>`<div class="active-conv ${c.appId===curApp&&c.conversationId===curConv?'sel':''}" data-active="${i}" role="button" tabindex="0">
   <div class="t"><span class="state-dot state-${escHtml(c.state)}"></span>${escHtml(c.title)}</div>
-  <div class="m">${escHtml(c.appName||'')} · ${escHtml(t('wizardState'+c.state[0].toUpperCase()+c.state.slice(1)))}${c.updatedMs?' · '+escHtml(new Date(c.updatedMs).toLocaleTimeString(lang==='zh'?'zh-CN':'en-US')):''}${c.appId===curApp&&c.conversationId===curConv?' · '+escHtml(t('wizardSelected')):''}</div>
-  ${c.appId?`<button type="button" data-connect-active="${i}">${escHtml(t('wizardConnectThis'))}</button>`:''}</div>`).join('')
-  :`<div class="muted">${escHtml(t('wizardNoActive'))}</div>`;
+  <div class="m">${escHtml(t('wizardState'+c.state[0].toUpperCase()+c.state.slice(1)))}${c.updatedMs?' · '+escHtml(new Date(c.updatedMs).toLocaleTimeString(lang==='zh'?'zh-CN':'en-US')):''}${c.appId===curApp&&c.conversationId===curConv?' · '+escHtml(t('wizardSelected')):''}</div>
+  ${c.appId?`<button type="button" data-connect-active="${i}">${escHtml(t('wizardConnectThis'))}</button>`:''}</div>`).join('');
+  return `<div class="app-group ${collapsed?'collapsed':''}" data-app-group="${escHtml(g.key)}">
+  <button type="button" class="app-group-head" data-group-toggle="${escHtml(g.key)}" aria-expanded="${!collapsed}" aria-label="${escHtml(t('wizardGroupToggle',{name:g.appName}))}">
+   <span class="app-name">${escHtml(g.appName)}</span>
+   <span class="chip">${escHtml(t('wizardGroupRunning',{n:g.running}))}</span>
+   <span class="chip">${escHtml(t('wizardGroupTotal',{n:g.total}))}</span>
+   <span class="chip ${g.connected?'conn':'notconn'}">${escHtml(t(g.connected?'wizardGroupConnected':'wizardGroupNotConnected'))}</span>
+   ${g.appRunning?`<span class="chip">${escHtml(t('wizardRunningTag'))}</span>`:''}
+   <span class="chev" aria-hidden="true">▾</span></button>
+  <div class="app-group-body">${cards}</div></div>`}).join('');
+ $('wizardActiveList').querySelectorAll('[data-group-toggle]').forEach(el=>el.onclick=()=>{
+  const key=el.dataset.groupToggle;
+  const groupEl=el.closest('.app-group');
+  const willCollapse=!groupEl.classList.contains('collapsed');
+  wizardGroupCollapsed[key]=willCollapse;
+  groupEl.classList.toggle('collapsed',willCollapse);
+  el.setAttribute('aria-expanded',String(!willCollapse))});
  $('wizardActiveList').querySelectorAll('[data-active]').forEach(el=>{
   const pick=()=>{const c=list[+el.dataset.active];if(c?.appId)wizardSelectAppConv(c.appId,c.conversationId,true)};
   el.onclick=e=>{if(!e.target.closest('[data-connect-active]'))pick()};
@@ -1282,6 +1334,7 @@ async function scanWizard(){
   $('wizardConversation').onchange=()=>{wizardManualPickAt=Date.now();renderWizardActive()};
   wizardFillProfiles(follow&&autoConv?autoConv.conversationId:prevConv);
   if(follow&&autoConv?.conversationId)$('wizardConversation').value=autoConv.conversationId;
+  if(follow&&autoConv?.appId)delete wizardGroupCollapsed[autoConv.appId];
   renderWizardActive();
   const running=(wizardDiscovery?.runningConversations||[]).length;
   $('wizardScanStatus').textContent=t('wizardScanLine',{time:new Date(wizardDiscovery?.scannedAt||Date.now()).toLocaleTimeString(lang==='zh'?'zh-CN':'en-US'),n:running});

@@ -1,5 +1,15 @@
 # Changelog / 更新日志
 
+## v0.8.3 — 2026-12-30
+
+- 接入页按软件分类分组：正在跑/最近的对话不再一坨平铺，DSH、Codex、Orca 等各一组；每组标题显示软件名、正在跑数量、对话总数、接入状态（已接入/未接入）与运行标签，可折叠展开（折叠状态跨 5 秒轮询保留，自动跟随到某组时自动展开该组）
+- 组内对话卡片网格整齐排列；正在跑多的组排前面；自动跟随、多对话全部可见、点选切换、「接入这个」按钮全部保留
+- 275 项自动化测试通过（新增分组 7 项）
+
+- Connect page grouped by software: running/recent conversations are no longer one flat pile — DSH, Codex, Orca etc. each get their own group; each group header shows the software name, running count, total conversations, connection status (connected / not connected) and a running tag, and folds/unfolds (fold state survives the 5-second polling; auto-follow expands the target group)
+- Conversation cards sit in a tidy grid inside each group; groups with more running conversations come first; auto-follow, all conversations visible, click-to-switch and "Connect this" are all kept
+- 275 automated tests passed (7 new grouping tests)
+
 ## v0.8.2 — 2026-12-30
 
 - 删除省钱/均衡/极速预设档位切换（面板按钮、命令面板、快捷键、`/preset` 接口、`preset` 配置字段与 preset 逻辑全部移除；旧 config 里的 `preset` 加载时自动忽略）。定位写清：只做透明监控与接入，不承担 CC Switch 的供应商切换/省钱档位功能；各功能开关本身保留、逐个可控
