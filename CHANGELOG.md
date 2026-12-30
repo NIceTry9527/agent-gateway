@@ -1,14 +1,22 @@
 # Changelog / 更新日志
 
+## v0.9.1 — 2026-12-30
+
+- 纠正 v0.9.0 的转发闸门：网关转发保持透明，不拦截破甲类提示词，可以发出去、后果自负；审计预检是可选保护，关着审计发送被封不由插件处理。skill 导入与提示词优化仍一概不处理破甲类（导入拒绝、不保存不分析）
+- 408 项自动化测试通过（转发透明与审计 disconnect 拦截均有测试，mock 上游零真实额度）
+
+- Corrects the v0.9.0 forwarding gate: gateway forwarding stays transparent and does not block jailbreak-style prompts — they can be sent, at the user's own risk; the pre-send audit is optional protection, and bans from sending with audit off are not handled by the plugin. Skill import and the prompt optimizer still refuse such content (import rejected, not stored or analyzed)
+- 408 automated tests passed (transparent forwarding and audit-disconnect blocking both covered, mock upstream, zero real quota)
+
 ## v0.9.0 — 2026-12-30
 
 - 提示词优化支持导入第三方 skill：面板优化页导入 SKILL.md/文本文件，本地解析名称、说明与正文作提示词模板保存，点「使用」填入文本框，不自动发送；可删除；配置导出只带 skill 元数据不带正文
-- 破甲/绕过安全类提示词一概不处理：skill 导入前本地扫描，命中直接拒绝且不回显原文，不保存、不分析、不优化、不转发；优化页分析/一键应用同样拒绝此类文本，实时请求的优化分析也跳过。配置导入带来的 skill 同样过扫描，命中丢弃。转发闸门常开、与审计开关无关：审计关着，破甲提示词也在本地拦截、绝不发往上游，避免被封号（只扫 system/user，不扫 assistant/tool 历史；面板审计区显示拦截计数）
-- 408 项自动化测试通过（原 397 不回归 + 新增 skill 导入与闸门 11 项，mock 上游零真实额度）
+- 破甲/绕过安全类提示词一概不处理：skill 导入前本地扫描，命中直接拒绝且不回显原文，不保存、不分析、不优化、不转发；优化页分析/一键应用同样拒绝此类文本，实时请求的优化分析也跳过。配置导入带来的 skill 同样过扫描，命中丢弃（v0.9.1 已纠正转发行为，见上）
+- 408 项自动化测试通过（原 397 不回归 + 新增 skill 导入等 11 项，mock 上游零真实额度）
 
 - Third-party skill import for the prompt optimizer: import SKILL.md / text files in the panel Optimize tab; name, description and body are parsed and stored locally as a prompt template, Use fills the optimizer box, nothing is sent automatically; removable; config export carries skill metadata only, never bodies
-- Jailbreak / safety-bypass prompts are never handled: skills are scanned locally before import and rejected outright without echoing the content — not stored, analyzed, optimized or forwarded; optimizer analyze/apply-preview refuse such text too, and live-request optimizer analysis skips it. Skills arriving via config import pass the same scan and hits are dropped. The forwarding gate is always on, independent of the audit switch: with audit off, jailbreak prompts are still blocked locally and never sent upstream, so they cannot get the account banned (system/user text only, not assistant/tool history; blocked count shown in the panel audit section)
-- 408 automated tests passed (previous 397 unchanged + 11 new skill-import/gate tests, mock upstream, zero real quota)
+- Jailbreak / safety-bypass prompts are never handled: skills are scanned locally before import and rejected outright without echoing the content — not stored, analyzed, optimized or forwarded; optimizer analyze/apply-preview refuse such text too, and live-request optimizer analysis skips it. Skills arriving via config import pass the same scan and hits are dropped (forwarding behavior corrected in v0.9.1, see above)
+- 408 automated tests passed (previous 397 unchanged + 11 new skill-import tests, mock upstream, zero real quota)
 
 ## v0.8.10 — 2026-12-30
 

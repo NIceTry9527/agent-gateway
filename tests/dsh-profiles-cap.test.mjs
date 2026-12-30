@@ -1,4 +1,4 @@
-// v0.9.0 real-device fix: DSH profiles exploded to 2916 because every
+// v0.9.1 real-device fix: DSH profiles exploded to 2916 because every
 // backup/history copy under .dsh-beta was re-parsed and duplicates across
 // files were kept. Only current profiles/{app,acp} main config is read,
 // profiles dedupe by provider+baseURL+model, capped per app, active
@@ -120,11 +120,11 @@ check('其他软件同样跳过 backups/*.bak 并去重限量', () => {
   assert.ok(!r.configFiles.some(f => /backups|\.bak/.test(f)));
 });
 
-check('版本 0.9.0', () => {
+check('版本 0.9.1', () => {
   const c = structuredClone(defaultConfig);
-  assert.equal(createGateway(c).stats().version, '0.9.0');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.9.0');
-  assert.ok(fs.readFileSync(path.join(ROOT, 'src/statusline.mjs'), 'utf8').includes("version: '0.9.0'"));
+  assert.equal(createGateway(c).stats().version, '0.9.1');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.9.1');
+  assert.ok(fs.readFileSync(path.join(ROOT, 'src/statusline.mjs'), 'utf8').includes("version: '0.9.1'"));
 });
 
 console.log(`\n${passed} dsh-profiles-cap tests passed`);

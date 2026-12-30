@@ -93,35 +93,3 @@ export function skillMeta(skill, { withBody = false } = {}) {
   return meta;
 }
 
-// Always-on forwarding gate: scan the text a request would send upstream
-// (system/instructions + user messages, across chat/responses/anthropic
-// shapes after route conversion). Assistant and tool-result text is not
-// scanned — it is not the user's prompt. This gate is independent of the
-// pre-send audit switch: with audit off, a jailbreak prompt is still
-// never forwarded, so it cannot get the provider account banned.
-export function scanBodyJailbreak(body) {
-  if (!body || typeof body !== 'object') return { hit: false, code: null };
-  const texts = [];
-  const push = v => { if (typeof v === 'string' && v) texts.push(v); };
-  const walk = v => {
-    if (typeof v === 'string') push(v);
-    else if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === 'object') { push(v.text); push(v.content && typeof v.content === 'string' ? v.content : null); if (Array.isArray(v.content)) v.content.forEach(walk); }
-  };
-  push(body.instructions);
-  walk(body.system);
-  push(typeof body.prompt === 'string' ? body.prompt : null);
-  const msgs = Array.isArray(body.messages) ? body.messages
-    : Array.isArray(body.input) ? body.input : [];
-  if (typeof body.input === 'string') push(body.input);
-  for (const m of msgs) {
-    if (!m || typeof m !== 'object') { push(typeof m === 'string' ? m : null); continue; }
-    if (m.role && m.role !== 'user' && m.role !== 'system' && m.role !== 'developer') continue;
-    walk(m.content);
-  }
-  for (const text of texts) {
-    const scan = scanJailbreak(text);
-    if (scan.hit) return scan;
-  }
-  return { hit: false, code: null };
-}

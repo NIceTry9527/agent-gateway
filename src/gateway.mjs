@@ -26,7 +26,7 @@ import { priceDetail, deviation, deviationSummary, suggestions, quotaView, forec
 import { insights, waterfall } from './insights.mjs';
 import { auditBody, redactBody, auditSummary, defaultAuditConfig, resolveAuditPolicy, providerOf, AUDIT_POLICY_PRESETS } from './audit.mjs';
 import { PROMPT_TYPES, analyzePrompt, applyOptimization } from './prompt-optimizer.mjs';
-import { importSkill, scanJailbreak, scanBodyJailbreak, skillMeta, SKILL_MAX_COUNT } from './skill-import.mjs';
+import { importSkill, scanJailbreak, skillMeta, SKILL_MAX_COUNT } from './skill-import.mjs';
 import { detectSplitMode, splitPreview, buildSubtaskRequests, toRequestBundle, summarizeResults } from './splitter.mjs';
 import { detectOrcaSession, parseOrcaDivision, mapSubtasksToOrca, toOrcaBundle, orcaView } from './orca.mjs';
 import { getCredential, setCredential, deleteCredential, listCredentialRefs, purgeCredentials, credentialBackend } from './credentials.mjs';
@@ -149,7 +149,7 @@ export function createState() {
     startedAt: Date.now(), requests: [], conversations: new Map(), health: new Map(),
     running: 0, queued: 0, events: [], notifications: [], pendingConfirmations: new Map(),
     refs: new Map(), debugRecords: [], keepalive: new Map(), debugUntil: 0,
-    daily: new Map(), auditHits: [], pendingAudits: new Map(), optimizerLast: null, splitLast: null, splitResults: null, jailbreakBlocked: 0,
+    daily: new Map(), auditHits: [], pendingAudits: new Map(), optimizerLast: null, splitLast: null, splitResults: null,
   };
 }
 const cap = (arr, n) => { while (arr.length > n) arr.shift(); };
@@ -425,16 +425,11 @@ export function createGateway(cfg, deps = {}) {
       try { body = clientRequest(body, route); } catch { return fail(400, 'Invalid or unsupported request for ' + route.kind); }
       rawBody = Buffer.from(JSON.stringify(body));
     }
-    // Always-on jailbreak gate (independent of the audit switch): a
-    // jailbreak / safety-bypass prompt is never forwarded upstream, so
-    // turning audit off cannot get the provider account banned. Nothing
-    // is stored or echoed; only a counter and a panel notice.
-    const jailbreak = scanBodyJailbreak(body);
-    if (jailbreak.hit) {
-      state.jailbreakBlocked++;
-      notify(state, cfg, 'jailbreak-blocked', { category: jailbreak.code });
-      return fail(403, 'jailbreak-style prompt rejected locally; nothing was sent upstream');
-    }
+    // Forwarding is transparent: the gateway does not censor prompts.
+    // Jailbreak-style prompts can get the provider account banned; the
+    // optional pre-send audit (off by default) is the user's protection,
+    // and sending with audit off is at the user's own risk. The prompt
+    // optimizer and skill import still refuse to process such content.
     const convId = conversationId(req, body || {});
     const agent = agentOf(req);
     let conv = state.conversations.get(convId);
@@ -827,7 +822,7 @@ export function createGateway(cfg, deps = {}) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.9.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.9.1', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
       connections: cfg.connections || [],
@@ -859,7 +854,7 @@ export function createGateway(cfg, deps = {}) {
       })() : null,
       insights: cfg.features.insights ? insights({ records: reqs, conversations: [...state.conversations.values()],
         models: cfg.models, events: state.events, compression: cfg.compression, keepalive: cfg.keepalive, now }) : null,
-      audit: { enabled: cfg.audit?.enabled === true, jailbreakBlocked: state.jailbreakBlocked, config: cfg.audit,
+      audit: { enabled: cfg.audit?.enabled === true, config: cfg.audit,
         redaction: { enabled: cfg.redaction?.enabled !== false, credentials: cfg.redaction?.secret !== false, pii: cfg.redaction?.pii !== false },
         presets: Object.entries(AUDIT_POLICY_PRESETS).map(([id, p]) => ({ id, label: p.label, labelEn: p.labelEn, note: p.note, noteEn: p.noteEn })),
         // Effective policy per configured model, with its source, so the
@@ -1106,9 +1101,6 @@ export function createGateway(cfg, deps = {}) {
             const preview = payload.preview || splitPreview({ messages: payload.messages, text: String(payload.text || '') }, { type: payload.type });
             const model = cfg.models.find(m => m.name === payload.model) || cfg.models[0];
             const requests = buildSubtaskRequests(preview, { model: model?.name });
-            if (payload.send && scanJailbreak(String(payload.text || '')).hit)
-              return sendJson(res, 200, { ok: false, code: 'jailbreak-rejected',
-                error: '含破甲/绕过安全类提示词，一概不处理，未发送 / jailbreak-style prompt: not sent' });
             if (!payload.send) return sendJson(res, 200, { ok: true,
               bundle: payload.format === 'orca'
                 ? toOrcaBundle(preview, { model: model?.name, workspace: payload.workspace,
