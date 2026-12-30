@@ -26,6 +26,7 @@ import { priceDetail, deviation, deviationSummary, suggestions, quotaView, forec
 import { insights, waterfall } from './insights.mjs';
 import { auditBody, redactBody, auditSummary, defaultAuditConfig, resolveAuditPolicy, providerOf, AUDIT_POLICY_PRESETS } from './audit.mjs';
 import { PROMPT_TYPES, analyzePrompt, applyOptimization } from './prompt-optimizer.mjs';
+import { importSkill, scanJailbreak, scanBodyJailbreak, skillMeta, SKILL_MAX_COUNT } from './skill-import.mjs';
 import { detectSplitMode, splitPreview, buildSubtaskRequests, toRequestBundle, summarizeResults } from './splitter.mjs';
 import { detectOrcaSession, parseOrcaDivision, mapSubtasksToOrca, toOrcaBundle, orcaView } from './orca.mjs';
 import { getCredential, setCredential, deleteCredential, listCredentialRefs, purgeCredentials, credentialBackend } from './credentials.mjs';
@@ -53,6 +54,9 @@ export const defaultConfig = {
   // apply=false means the original prompt is never rewritten automatically;
   // the user confirms in the panel before it applies to later requests.
   optimizer: { apply: false },
+  // Imported third-party skills (prompt templates) for the optimizer.
+  // Jailbreak-style skills are rejected at import and never stored.
+  promptSkills: [],
   // Pre-send audit is OFF by default (audit.enabled=false): zero scanning /
   // blocking / overhead until manually enabled in the panel or config.
   audit: structuredClone(defaultAuditConfig), auditConfirmTimeoutMs: 120000,
@@ -125,6 +129,7 @@ export function redactConfig(cfg) {
   const c = structuredClone(cfg);
   for (const m of c.models || []) { delete m.apiKey; delete m.key; }
   delete c.panelToken; delete c.__file; delete c.connections; delete c.preset;
+  if (Array.isArray(c.promptSkills)) c.promptSkills = c.promptSkills.map(s => skillMeta(s));
   return c;
 }
 export function configDiff(a, b) {
@@ -144,7 +149,7 @@ export function createState() {
     startedAt: Date.now(), requests: [], conversations: new Map(), health: new Map(),
     running: 0, queued: 0, events: [], notifications: [], pendingConfirmations: new Map(),
     refs: new Map(), debugRecords: [], keepalive: new Map(), debugUntil: 0,
-    daily: new Map(), auditHits: [], pendingAudits: new Map(), optimizerLast: null, splitLast: null, splitResults: null,
+    daily: new Map(), auditHits: [], pendingAudits: new Map(), optimizerLast: null, splitLast: null, splitResults: null, jailbreakBlocked: 0,
   };
 }
 const cap = (arr, n) => { while (arr.length > n) arr.shift(); };
@@ -420,6 +425,16 @@ export function createGateway(cfg, deps = {}) {
       try { body = clientRequest(body, route); } catch { return fail(400, 'Invalid or unsupported request for ' + route.kind); }
       rawBody = Buffer.from(JSON.stringify(body));
     }
+    // Always-on jailbreak gate (independent of the audit switch): a
+    // jailbreak / safety-bypass prompt is never forwarded upstream, so
+    // turning audit off cannot get the provider account banned. Nothing
+    // is stored or echoed; only a counter and a panel notice.
+    const jailbreak = scanBodyJailbreak(body);
+    if (jailbreak.hit) {
+      state.jailbreakBlocked++;
+      notify(state, cfg, 'jailbreak-blocked', { category: jailbreak.code });
+      return fail(403, 'jailbreak-style prompt rejected locally; nothing was sent upstream');
+    }
     const convId = conversationId(req, body || {});
     const agent = agentOf(req);
     let conv = state.conversations.get(convId);
@@ -473,7 +488,7 @@ export function createGateway(cfg, deps = {}) {
     // confirmed apply in the panel (optimizer.apply, off by default).
     if (body && (cfg.features.promptOptimizer || cfg.features.splitter)) {
       const promptText = lastUserText(body);
-      if (promptText) {
+      if (promptText && !scanJailbreak(promptText).hit) {
         if (cfg.features.promptOptimizer) {
           const price = targetModel.price ? { input: targetModel.price.input, ratio: targetModel.ratio ?? targetModel.price.ratio ?? 1 } : undefined;
           state.optimizerLast = { at: Date.now(), conversation: convId, model: targetModel.name,
@@ -812,7 +827,7 @@ export function createGateway(cfg, deps = {}) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.8.10', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.9.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
       connections: cfg.connections || [],
@@ -844,7 +859,7 @@ export function createGateway(cfg, deps = {}) {
       })() : null,
       insights: cfg.features.insights ? insights({ records: reqs, conversations: [...state.conversations.values()],
         models: cfg.models, events: state.events, compression: cfg.compression, keepalive: cfg.keepalive, now }) : null,
-      audit: { enabled: cfg.audit?.enabled === true, config: cfg.audit,
+      audit: { enabled: cfg.audit?.enabled === true, jailbreakBlocked: state.jailbreakBlocked, config: cfg.audit,
         redaction: { enabled: cfg.redaction?.enabled !== false, credentials: cfg.redaction?.secret !== false, pii: cfg.redaction?.pii !== false },
         presets: Object.entries(AUDIT_POLICY_PRESETS).map(([id, p]) => ({ id, label: p.label, labelEn: p.labelEn, note: p.note, noteEn: p.noteEn })),
         // Effective policy per configured model, with its source, so the
@@ -856,7 +871,8 @@ export function createGateway(cfg, deps = {}) {
             categories: pol.config.categories, enabledCategories: pol.config.enabledCategories }; }),
         ...auditSummary(state.auditHits),
         pending: [...state.pendingAudits.values()].map(({ resolve, ...rest }) => rest) },
-      optimizer: { apply: cfg.optimizer?.apply === true, types: PROMPT_TYPES, last: state.optimizerLast },
+      optimizer: { apply: cfg.optimizer?.apply === true, types: PROMPT_TYPES, last: state.optimizerLast,
+        skills: (cfg.promptSkills || []).map(s => skillMeta(s, { withBody: true })) },
       splitter: { last: state.splitLast, results: state.splitResults },
       orca: { workspaces: orcaView([...state.conversations.values()]) },
       daily: [...state.daily.values()].sort((a, b) => a.date.localeCompare(b.date)),
@@ -985,7 +1001,17 @@ export function createGateway(cfg, deps = {}) {
           }
           if (url.pathname === '/__panel/api/config/import') {
             if (payload.preview) return sendJson(res, 200, { diff: configDiff(cfg, payload.config || {}) });
-            const merged = deepMerge(cfg, redactConfig(payload.config || {}));
+            const incoming = redactConfig(payload.config || {});
+            if (Array.isArray(incoming.promptSkills)) {
+              // Skills arriving via config import go through the same
+              // jailbreak scan as file import; hits are dropped, and
+              // body-less metadata entries do not replace stored skills.
+              incoming.promptSkills = incoming.promptSkills
+                .filter(s => s && typeof s.body === 'string' && s.body && !scanJailbreak(s.body).hit)
+                .slice(0, SKILL_MAX_COUNT);
+              if (!incoming.promptSkills.length) delete incoming.promptSkills;
+            }
+            const merged = deepMerge(cfg, incoming);
             Object.assign(cfg, merged); saveConfig(cfg);
             return sendJson(res, 200, { ok: true });
           }
@@ -1020,6 +1046,9 @@ export function createGateway(cfg, deps = {}) {
           }
           if (url.pathname === '/__panel/api/optimize/analyze') {
             if (!cfg.features.promptOptimizer) return sendJson(res, 200, { ok: false, error: 'prompt optimizer feature is off' });
+            if (scanJailbreak(String(payload.text || '')).hit)
+              return sendJson(res, 200, { ok: false, code: 'jailbreak-rejected',
+                error: '含破甲/绕过安全类提示词，一概不处理 / jailbreak-style prompt: not processed' });
             const price = cfg.models[0]?.price ? { input: cfg.models[0].price.input, ratio: cfg.models[0].ratio ?? cfg.models[0].price.ratio ?? 1 } : undefined;
             const analysis = analyzePrompt(String(payload.text || ''), { type: payload.type || undefined, price });
             const splitMode = cfg.features.splitter
@@ -1033,6 +1062,9 @@ export function createGateway(cfg, deps = {}) {
           }
           if (url.pathname === '/__panel/api/optimize/apply-preview') {
             if (!cfg.features.promptOptimizer) return sendJson(res, 200, { ok: false, error: 'prompt optimizer feature is off' });
+            if (scanJailbreak(String(payload.text || '')).hit)
+              return sendJson(res, 200, { ok: false, code: 'jailbreak-rejected',
+                error: '含破甲/绕过安全类提示词，一概不处理 / jailbreak-style prompt: not processed' });
             return sendJson(res, 200, { ok: true, ...applyOptimization(String(payload.text || '')) });
           }
           if (url.pathname === '/__panel/api/optimize/confirm-apply') {
@@ -1040,6 +1072,26 @@ export function createGateway(cfg, deps = {}) {
             cfg.optimizer = { ...(cfg.optimizer || {}), apply: payload.apply === true };
             saveConfig(cfg);
             return sendJson(res, 200, { ok: true, apply: cfg.optimizer.apply });
+          }
+          if (url.pathname === '/__panel/api/optimize/skill-import') {
+            if (!cfg.features.promptOptimizer) return sendJson(res, 200, { ok: false, error: 'prompt optimizer feature is off' });
+            const result = importSkill(String(payload.text || ''), { filename: String(payload.filename || '') });
+            if (!result.ok) return sendJson(res, 200, result);
+            cfg.promptSkills = (cfg.promptSkills || []).filter(s => s.id !== result.skill.id);
+            if (cfg.promptSkills.length >= SKILL_MAX_COUNT)
+              return sendJson(res, 200, { ok: false, code: 'too-many',
+                error: `skill 数量已达上限 ${SKILL_MAX_COUNT} / skill limit reached` });
+            cfg.promptSkills.push(result.skill);
+            saveConfig(cfg);
+            return sendJson(res, 200, { ok: true, skill: skillMeta(result.skill),
+              skills: cfg.promptSkills.map(s => skillMeta(s, { withBody: true })) });
+          }
+          if (url.pathname === '/__panel/api/optimize/skill-remove') {
+            const before = (cfg.promptSkills || []).length;
+            cfg.promptSkills = (cfg.promptSkills || []).filter(s => s.id !== payload.id);
+            saveConfig(cfg);
+            return sendJson(res, 200, { ok: true, removed: before - cfg.promptSkills.length,
+              skills: cfg.promptSkills.map(s => skillMeta(s, { withBody: true })) });
           }
           if (url.pathname === '/__panel/api/split/preview') {
             if (!cfg.features.splitter) return sendJson(res, 200, { ok: false, error: 'splitter feature is off' });
@@ -1054,6 +1106,9 @@ export function createGateway(cfg, deps = {}) {
             const preview = payload.preview || splitPreview({ messages: payload.messages, text: String(payload.text || '') }, { type: payload.type });
             const model = cfg.models.find(m => m.name === payload.model) || cfg.models[0];
             const requests = buildSubtaskRequests(preview, { model: model?.name });
+            if (payload.send && scanJailbreak(String(payload.text || '')).hit)
+              return sendJson(res, 200, { ok: false, code: 'jailbreak-rejected',
+                error: '含破甲/绕过安全类提示词，一概不处理，未发送 / jailbreak-style prompt: not sent' });
             if (!payload.send) return sendJson(res, 200, { ok: true,
               bundle: payload.format === 'orca'
                 ? toOrcaBundle(preview, { model: model?.name, workspace: payload.workspace,

@@ -555,6 +555,12 @@ border:0;border-radius:0;background:var(--inset);padding:10px 14px;box-shadow:no
   <button id="optSendSplit" data-i18n="optSendSplit">确认拆分并并行发送</button>
  </div>
  <textarea id="optText" rows="5" style="width:100%;box-sizing:border-box" data-i18n-ph="optPlaceholder" placeholder="粘贴提示词分析；不填则显示最近一次请求的分析（不保存原文）"></textarea>
+ <div class="toolbar" style="margin-top:10px">
+  <label><span data-i18n="skillImport">导入第三方 skill（.md/.txt）</span> <input id="skillFile" type="file" accept=".md,.markdown,.txt"></label>
+  <span id="skillMsg" class="muted"></span>
+ </div>
+ <div id="skillList" class="mini" style="margin-top:8px"></div>
+ <div class="chart-note" data-i18n="skillNote">skill 只在本机解析保存、点「使用」填入上方文本框，不自动发送。含破甲/绕过安全类提示词一概不处理：skill 导入时直接拒绝，不保存、不分析、不转发；转发闸门常开，与审计开关无关，审计关着这类提示词也发不出去。</div>
  <div id="optResult" class="mini muted" style="margin-top:10px"></div>
  <div id="optDiff" class="mini" style="margin-top:8px;white-space:pre-wrap"></div>
  <div class="chart-note" data-i18n="optNote">本地规则分析：先分类型（文字润色/首稿/结构/翻译摘要、编程、数据、工具）再看模型能不能理解；默认只给建议不改原文，一键应用只做结构标注/去重/动态后置，可撤销。子对话拆分分直接拆与讨论后拆，默认预览确认，不自动拆。</div>
@@ -697,7 +703,7 @@ auditApplyModel:'应用到该模型',auditApplyProvider:'应用到该厂家',aud
 auditSrc_model:'模型专属策略',auditSrc_provider:'厂家策略',auditSrc_default:'默认策略',
 auditEffective:'生效策略',auditProvider:'厂家',auditPresetNone:'无模板',
 wfTitle:'请求瀑布',wfQueue:'排队',wfFirst:'首字',wfGen:'生成',wfTotal:'总计',
-optTitle:'提示词优化与子对话拆分（本地分析，仅建议）',optType:'识别类型',optApply:'确认后应用到后续请求（默认关）',optAnalyze:'分析',optApplyPreview:'一键应用预览（看 diff）',optExportSplit:'导出子对话请求包',optSendSplit:'确认拆分并并行发送',optPlaceholder:'粘贴提示词分析；不填则显示最近一次请求的分析（不保存原文）',optNote:'本地规则分析：先分类型（文字润色/首稿/结构/翻译摘要、编程、数据、工具）再看模型能不能理解；默认只给建议不改原文，一键应用只做结构标注/去重/动态后置，可撤销。子对话拆分分直接拆与讨论后拆，默认预览确认，不自动拆。',optScore:'理解度',optIssues:'问题与建议',optSaving:'预计节省',optCache:'缓存影响',optSplit:'拆分模式',optSubtasks:'子对话',optShared:'共享前缀',optDepends:'依赖',optNone:'暂无分析，发一次请求或粘贴提示词点分析。',optAuto:'自动识别',feat_promptOptimizer:'提示词优化',feat_splitter:'子对话拆分',split_direct:'直接拆分',split_discuss:'讨论后拆分',split_none:'无需拆分',optUndo:'撤销（恢复原文）',optApplied:'已应用变换',optSummary:'子对话汇总',optExportOrca:'导出 Orca 导入清单',optDuty:'固定职责',optScope:'范围',optStatus:'状态',optPending:'待处理',optMerged:'已合并（不重复派发）',optOverlap:'范围重叠提醒',optShortTask:'短活并入主会话',orcaTitle:'Orca 工作区与会话分工',orcaManager:'经理（主会话）',orcaWorker:'员工子会话',orcaWorkspace:'工作区',orcaPhase:'阶段',orcaNone:'暂无 Orca 会话；Orca 中把供应商 baseURL 指向本网关后按工作区/标签抓取',
+optTitle:'提示词优化与子对话拆分（本地分析，仅建议）',optType:'识别类型',optApply:'确认后应用到后续请求（默认关）',optAnalyze:'分析',optApplyPreview:'一键应用预览（看 diff）',optExportSplit:'导出子对话请求包',optSendSplit:'确认拆分并并行发送',optPlaceholder:'粘贴提示词分析；不填则显示最近一次请求的分析（不保存原文）',optNote:'本地规则分析：先分类型（文字润色/首稿/结构/翻译摘要、编程、数据、工具）再看模型能不能理解；默认只给建议不改原文，一键应用只做结构标注/去重/动态后置，可撤销。子对话拆分分直接拆与讨论后拆，默认预览确认，不自动拆。',optScore:'理解度',optIssues:'问题与建议',optSaving:'预计节省',optCache:'缓存影响',optSplit:'拆分模式',optSubtasks:'子对话',optShared:'共享前缀',optDepends:'依赖',optNone:'暂无分析，发一次请求或粘贴提示词点分析。',optAuto:'自动识别',skillImport:'导入第三方 skill（.md/.txt）',skillNote:'skill 只在本机解析保存、点「使用」填入上方文本框，不自动发送。含破甲/绕过安全类提示词一概不处理：skill 导入时直接拒绝，不保存、不分析、不转发；转发闸门常开，与审计开关无关，审计关着这类提示词也发不出去。',skillUse:'使用',skillRemove:'删除',skillNone:'暂无已导入 skill',skillImported:'已导入',skillRejected:'已拒绝',jailbreakBlocked:'破甲闸门拦截（常开）',feat_promptOptimizer:'提示词优化',feat_splitter:'子对话拆分',split_direct:'直接拆分',split_discuss:'讨论后拆分',split_none:'无需拆分',optUndo:'撤销（恢复原文）',optApplied:'已应用变换',optSummary:'子对话汇总',optExportOrca:'导出 Orca 导入清单',optDuty:'固定职责',optScope:'范围',optStatus:'状态',optPending:'待处理',optMerged:'已合并（不重复派发）',optOverlap:'范围重叠提醒',optShortTask:'短活并入主会话',orcaTitle:'Orca 工作区与会话分工',orcaManager:'经理（主会话）',orcaWorker:'员工子会话',orcaWorkspace:'工作区',orcaPhase:'阶段',orcaNone:'暂无 Orca 会话；Orca 中把供应商 baseURL 指向本网关后按工作区/标签抓取',
 ringSaved:'缓存节省',ringForecast:'今日预计',ringAuditHits:'审计命中',ringErrRate:'错误率'},
 en:{notifications:'Notifications',paletteHint:'Ctrl+K command palette',loading:'Loading…',
 debugBar:'⚠ Debug privacy mode is on: full requests/responses are being recorded; it will switch back to strict automatically.',
@@ -796,7 +802,7 @@ auditApplyModel:'Apply to this model',auditApplyProvider:'Apply to this provider
 auditSrc_model:'Model-specific policy',auditSrc_provider:'Provider policy',auditSrc_default:'Default policy',
 auditEffective:'Effective policy',auditProvider:'Provider',auditPresetNone:'No template',
 wfTitle:'Request waterfall',wfQueue:'Queue',wfFirst:'First token',wfGen:'Generation',wfTotal:'Total',
-optTitle:'Prompt optimization & sub-conversation split (local, suggestions only)',optType:'Detected type',optApply:'Apply to later requests after confirmation (off by default)',optAnalyze:'Analyze',optApplyPreview:'Apply preview (diff)',optExportSplit:'Export subtask bundle',optSendSplit:'Confirm split & send in parallel',optPlaceholder:'Paste a prompt to analyze; empty shows the latest request analysis (original not stored)',optNote:'Local rules: classify first (polish/draft/structure/transform, code, data, tools), then check whether the model can understand it. Suggestions only by default; one-click apply only labels structure, dedupes and moves dynamic lines last, and is reversible. Splitting has direct and discuss-first modes; preview and confirmation by default, never automatic.',optScore:'Comprehension',optIssues:'Issues & suggestions',optSaving:'Estimated saving',optCache:'Cache impact',optSplit:'Split mode',optSubtasks:'Sub-conversations',optShared:'Shared prefix',optDepends:'depends on',optNone:'No analysis yet. Send a request or paste a prompt and analyze.',optAuto:'Auto-detect',feat_promptOptimizer:'Prompt optimizer',feat_splitter:'Sub-conversation splitter',split_direct:'Direct split',split_discuss:'Discuss first',split_none:'No split needed',optUndo:'Undo (restore original)',optApplied:'Applied transforms',optSummary:'Sub-conversation summary',optExportOrca:'Export Orca import manifest',optDuty:'Fixed responsibility',optScope:'Scope',optStatus:'Status',optPending:'Pending',optMerged:'Merged (not sent twice)',optOverlap:'Scope overlap warning',optShortTask:'Short task stays in main',orcaTitle:'Orca workspaces & session division',orcaManager:'Manager (main)',orcaWorker:'Worker sub-session',orcaWorkspace:'Workspace',orcaPhase:'Phase',orcaNone:'No Orca sessions yet; point the provider baseURL in Orca at this gateway to capture by workspace/tab',
+optTitle:'Prompt optimization & sub-conversation split (local, suggestions only)',optType:'Detected type',optApply:'Apply to later requests after confirmation (off by default)',optAnalyze:'Analyze',optApplyPreview:'Apply preview (diff)',optExportSplit:'Export subtask bundle',optSendSplit:'Confirm split & send in parallel',optPlaceholder:'Paste a prompt to analyze; empty shows the latest request analysis (original not stored)',optNote:'Local rules: classify first (polish/draft/structure/transform, code, data, tools), then check whether the model can understand it. Suggestions only by default; one-click apply only labels structure, dedupes and moves dynamic lines last, and is reversible. Splitting has direct and discuss-first modes; preview and confirmation by default, never automatic.',optScore:'Comprehension',optIssues:'Issues & suggestions',optSaving:'Estimated saving',optCache:'Cache impact',optSplit:'Split mode',optSubtasks:'Sub-conversations',optShared:'Shared prefix',optDepends:'depends on',optNone:'No analysis yet. Send a request or paste a prompt and analyze.',optAuto:'Auto-detect',skillImport:'Import third-party skill (.md/.txt)',skillNote:'Skills are parsed and stored locally only; Use fills the box above, nothing is sent automatically. Jailbreak / safety-bypass prompts are never handled: skills are rejected at import, not stored, analyzed or forwarded; the forwarding gate is always on, independent of the audit switch, so such prompts cannot be sent even with audit off.',skillUse:'Use',skillRemove:'Remove',skillNone:'No imported skills yet',skillImported:'Imported',skillRejected:'Rejected',jailbreakBlocked:'Jailbreak gate blocked (always on)',feat_promptOptimizer:'Prompt optimizer',feat_splitter:'Sub-conversation splitter',split_direct:'Direct split',split_discuss:'Discuss first',split_none:'No split needed',optUndo:'Undo (restore original)',optApplied:'Applied transforms',optSummary:'Sub-conversation summary',optExportOrca:'Export Orca import manifest',optDuty:'Fixed responsibility',optScope:'Scope',optStatus:'Status',optPending:'Pending',optMerged:'Merged (not sent twice)',optOverlap:'Scope overlap warning',optShortTask:'Short task stays in main',orcaTitle:'Orca workspaces & session division',orcaManager:'Manager (main)',orcaWorker:'Worker sub-session',orcaWorkspace:'Workspace',orcaPhase:'Phase',orcaNone:'No Orca sessions yet; point the provider baseURL in Orca at this gateway to capture by workspace/tab',
 ringSaved:'Cache savings',ringForecast:'Projected today',ringAuditHits:'Audit hits',ringErrRate:'Error rate'}};
 const $=id=>document.getElementById(id);
 let theme=new URLSearchParams(location.search).get('theme')||localStorage.getItem('ag-theme');
@@ -1042,7 +1048,7 @@ function renderInsightsAudit(){
    if(cur)pp.value=cur;}
   const selPreset=(A.presets||[]).find(x=>x.id===pp.value);
   $('auditPresetNote').textContent=selPreset?(lang==='en'?selPreset.noteEn:selPreset.note):'';
-  $('auditCounts').innerHTML=A.counts.map(({category,count})=>row(t('auditCat_'+category),count)).join('')+(A.disconnected?row(t('auditDisp_disconnect'),A.disconnected):'');
+  $('auditCounts').innerHTML=row(t('jailbreakBlocked'),A.jailbreakBlocked||0)+A.counts.map(({category,count})=>row(t('auditCat_'+category),count)).join('')+(A.disconnected?row(t('auditDisp_disconnect'),A.disconnected):'');
   const hitHtml=h=>`<div class="audit-hit"><span class="chip">${t('auditCat_'+h.category)}</span><span class="chip">${t('auditDisp_'+(h.outcome==='disconnected'?'disconnect':h.disposition))}</span>
    <span class="muted">${new Date(h.at).toLocaleTimeString(lang==='zh'?'zh-CN':'en-US')} · ${escHtml(h.location)} · ${escHtml(h.type)}</span>
    <div class="ex">${escHtml(h.excerpt)}</div><div>${escHtml(lang==='en'?(h.suggestionEn||h.suggestion):h.suggestion)}</div></div>`;
@@ -1068,6 +1074,7 @@ function renderOptimizer(analysis,splitMode,preview,orca){
  if(document.activeElement!==sel){const cur=sel.value;
   sel.innerHTML=`<option value="">${t('optAuto')}</option>`+(O.types||[]).map(x=>`<option value="${x.id}">${escHtml(lang==='en'?x.labelEn:x.label)}</option>`).join('');
   sel.value=cur||last?.type||'';}
+ renderSkills(O.skills||[]);
  if(!last){$('optResult').textContent=t('optNone');$('ringOpt').innerHTML=row(t('optScore'),'—');return}
  $('optBadge').style.display='inline-block';$('optBadge').textContent=t('optScore')+' '+last.score;
  let html=row(t('optType'),escHtml(lang==='en'?(last.typeLabelEn||last.type):(last.typeLabel||last.type))+' · '+Math.round((last.confidence||0)*100)+'%')
@@ -1308,7 +1315,7 @@ function groupWizardActive(list){
   ['chatbox','Chatbox',/^Chatbox\s*[·・|]/i],
   ['cherry-studio','Cherry Studio',/^Cherry[-_ ]?Studio\s*[·・|]/i],
   ['cursor','Cursor',/^Cursor\s*[·・|]/i],['continue','Continue (IDE)',/^Continue\s*[·・|]/i],
-  ['obsidian','Obsidian',/^Obsidian\s*[·・|]/i]];
+  ['obsidian','Obsidian',/^Obsidian\s*[·・|]/i],];
  for(const c of list){const hit=prefixApps.find(([, ,re])=>re.test(String(c.title||'').trim()));
   if(hit){c.appId=hit[0];c.appName=hit[1]}}
  const groups=new Map();
@@ -1505,8 +1512,20 @@ $('auditClearPolicy').onclick=()=>{const m=$('auditPolicyModel').value;const pro
 $('auditYes').onclick=()=>{post('/__panel/api/audit/confirm',{id:auditConfirmId,approve:true});$('auditDlg').close();auditConfirmId=null;setTimeout(refresh,300)};
 $('auditNo').onclick=()=>{post('/__panel/api/audit/confirm',{id:auditConfirmId,approve:false});$('auditDlg').close();auditConfirmId=null;setTimeout(refresh,300)};
 
+let optSkills=[];
+function renderSkills(skills){optSkills=skills||[];
+ $('skillList').innerHTML=optSkills.length?optSkills.map(s=>`<div class="audit-hit"><b>${escHtml(s.name)}</b> <span class="muted">${s.chars||0} chars${s.source?' · '+escHtml(s.source):''}</span>${s.description?`<div>${escHtml(s.description)}</div>`:''}<button data-skill-use="${s.id}">${t('skillUse')}</button> <button data-skill-remove="${s.id}">${t('skillRemove')}</button></div>`).join(''):row('',t('skillNone'));
+ $('skillList').querySelectorAll('[data-skill-use]').forEach(b=>b.onclick=()=>{const s=optSkills.find(x=>x.id===b.dataset.skillUse);
+  if(s)$('optText').value=s.body+'\n\n'+(lang==='en'?'My request: ':'我的需求：')});
+ $('skillList').querySelectorAll('[data-skill-remove]').forEach(b=>b.onclick=async()=>{
+  const r=await post('/__panel/api/optimize/skill-remove',{id:b.dataset.skillRemove});renderSkills(r.skills||[]);refresh()});}
+$('skillFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ const r=await post('/__panel/api/optimize/skill-import',{filename:f.name,text:await f.text()});
+ $('skillMsg').textContent=r.ok?t('skillImported')+'：'+r.skill.name:t('skillRejected')+'：'+(r.error||'');
+ if(r.ok)renderSkills(r.skills||[]);e.target.value='';refresh()};
 $('optAnalyze').onclick=async()=>{const text=$('optText').value;if(!text.trim()){renderOptimizer();return}
  const r=await post('/__panel/api/optimize/analyze',{text,type:$('optType').value||undefined});
+ if(!r.ok){$('optResult').textContent=r.error||'';return}
  renderOptimizer(r.analysis,r.splitMode,r.preview,r.orca)};
 $('optType').onchange=()=>{if($('optText').value.trim())$('optAnalyze').click()};
 $('optApply').onchange=()=>post('/__panel/api/optimize/confirm-apply',{apply:$('optApply').checked}).then(refresh);

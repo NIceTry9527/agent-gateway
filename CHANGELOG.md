@@ -1,5 +1,15 @@
 # Changelog / 更新日志
 
+## v0.9.0 — 2026-12-30
+
+- 提示词优化支持导入第三方 skill：面板优化页导入 SKILL.md/文本文件，本地解析名称、说明与正文作提示词模板保存，点「使用」填入文本框，不自动发送；可删除；配置导出只带 skill 元数据不带正文
+- 破甲/绕过安全类提示词一概不处理：skill 导入前本地扫描，命中直接拒绝且不回显原文，不保存、不分析、不优化、不转发；优化页分析/一键应用同样拒绝此类文本，实时请求的优化分析也跳过。配置导入带来的 skill 同样过扫描，命中丢弃。转发闸门常开、与审计开关无关：审计关着，破甲提示词也在本地拦截、绝不发往上游，避免被封号（只扫 system/user，不扫 assistant/tool 历史；面板审计区显示拦截计数）
+- 408 项自动化测试通过（原 397 不回归 + 新增 skill 导入与闸门 11 项，mock 上游零真实额度）
+
+- Third-party skill import for the prompt optimizer: import SKILL.md / text files in the panel Optimize tab; name, description and body are parsed and stored locally as a prompt template, Use fills the optimizer box, nothing is sent automatically; removable; config export carries skill metadata only, never bodies
+- Jailbreak / safety-bypass prompts are never handled: skills are scanned locally before import and rejected outright without echoing the content — not stored, analyzed, optimized or forwarded; optimizer analyze/apply-preview refuse such text too, and live-request optimizer analysis skips it. Skills arriving via config import pass the same scan and hits are dropped. The forwarding gate is always on, independent of the audit switch: with audit off, jailbreak prompts are still blocked locally and never sent upstream, so they cannot get the account banned (system/user text only, not assistant/tool history; blocked count shown in the panel audit section)
+- 408 automated tests passed (previous 397 unchanged + 11 new skill-import/gate tests, mock upstream, zero real quota)
+
 ## v0.8.10 — 2026-12-30
 
 - 真机全流程实测发现：确认接入 DSH 后一键还原，软件配置字节一致还原，但接入时自动加进网关的上游条目（原第三方）还原后仍残留。现接入时记录上游是新增还是覆盖已有，还原时同步撤销：新增的删除（无其他接入在用同一模型+协议时）、覆盖的恢复原值
