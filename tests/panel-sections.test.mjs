@@ -1,5 +1,5 @@
-// Panel sections: monitor wall stays one screen; billing / insights / audit /
-// optimize / settings live behind tabs and only expand when chosen.
+// Panel sections: connect first (locked until connected), then monitor wall
+// one screen; billing / insights / audit / optimize / settings behind tabs.
 import assert from 'node:assert';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -8,21 +8,21 @@ let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log('✔', name); };
 
 const panel = fs.readFileSync(new URL('../src/panel.html', import.meta.url), 'utf8');
-const SECTIONS = ['overview', 'billing', 'insights', 'audit', 'optimize', 'settings'];
+const SECTIONS = ['connect', 'overview', 'billing', 'insights', 'audit', 'optimize', 'settings'];
 
 // Slice one section panel's markup (up to the next panel / end of wrap).
 function panelHtml(name) {
   const start = panel.indexOf(`id="section-${name}"`);
   assert.ok(start >= 0, `section-${name} exists`);
   const rest = panel.slice(start);
-  const next = rest.slice(10).search(/id="section-(overview|billing|insights|audit|optimize|settings)"/);
+  const next = rest.slice(10).search(/id="section-(connect|overview|billing|insights|audit|optimize|settings)"/);
   return next >= 0 ? rest.slice(0, next + 10) : rest.slice(0, rest.indexOf('<dialog'));
 }
 const hasId = (html, id) => html.includes(`id="${id}"`);
 
-check('sections: 六个标签页签顺序/ARIA/data-i18n 齐全', () => {
+check('sections: 七个标签页签顺序(接入最前)/ARIA/data-i18n 齐全', () => {
   assert.ok(panel.includes('class="section-tabs" id="sectionTabs" role="tablist"'));
-  const tabs = [...panel.matchAll(/<button type="button" role="tab" id="sectionTab-(\w+)" data-section="(\w+)" aria-controls="section-(\w+)" aria-selected="(\w+)"(?: tabindex="-1")? data-i18n="(sec\w+)">/g)];
+  const tabs = [...panel.matchAll(/<button type="button" role="tab" id="sectionTab-(\w+)" data-section="(\w+)" aria-controls="section-(\w+)" aria-selected="(\w+)"(?: tabindex="-1")?(?: disabled)? data-i18n="(sec\w+)">/g)];
   assert.deepEqual(tabs.map(m => m[1]), SECTIONS);
   for (const [, id, data, controls, , key] of tabs) {
     assert.equal(data, id);
@@ -33,13 +33,13 @@ check('sections: 六个标签页签顺序/ARIA/data-i18n 齐全', () => {
   assert.ok(tabs.slice(1).every(m => m[4] === 'false'));
 });
 
-check('sections: 默认只展开监控墙, 其余分区静态 hidden', () => {
+check('sections: 默认只展开接入页, 数据分区静态 hidden 且页签禁用', () => {
   for (const name of SECTIONS) {
     const tag = panel.match(new RegExp(`<section class="section-panel" id="section-${name}"[^>]*>`))[0];
     assert.ok(tag.includes(`data-section-panel="${name}"`), name);
     assert.ok(tag.includes('role="tabpanel"'), name);
     assert.ok(tag.includes(`aria-labelledby="sectionTab-${name}"`), name);
-    if (name === 'overview') assert.ok(!/\bhidden\b/.test(tag), 'overview visible by default');
+    if (name === 'connect') assert.ok(!/\bhidden\b/.test(tag), 'connect visible by default');
     else assert.ok(/\bhidden\b/.test(tag), `${name} hidden by default`);
   }
   assert.ok(panel.includes('.section-panel[hidden]{display:none}'));
@@ -95,12 +95,12 @@ check('sections: 设置分区含功能开关/策略/配置隐私清理/向导入
   assert.ok(panel.includes("$('ringSettings').onclick=()=>setSection('settings')"));
 });
 
-check('sections: 选择记住 localStorage, 无效/首次回落监控墙, ?section= 可深链', () => {
-  assert.ok(panel.includes("const SECTIONS=['overview','billing','insights','audit','optimize','settings']"));
+check('sections: 选择记住 localStorage, 无效/首次回落接入页, ?section= 可深链', () => {
+  assert.ok(panel.includes("const SECTIONS=['connect','overview','billing','insights','audit','optimize','settings']"));
   assert.ok(panel.includes("new URLSearchParams(location.search).get('section')||localStorage.getItem('ag-section')"));
-  assert.ok(panel.includes("if(!SECTIONS.includes(section))section='overview'"));
+  assert.ok(panel.includes("if(!SECTIONS.includes(section))section='connect'"));
   assert.ok(panel.includes("localStorage.setItem('ag-section',name)"));
-  assert.ok(panel.includes('setSection(section,false)'));
+  assert.ok(panel.includes("setSection('connect',false)"));
 });
 
 check('sections: 切换只展开一个分区并重绘图表, 页签键盘可达', () => {
@@ -118,7 +118,7 @@ check('sections: 切换只展开一个分区并重绘图表, 页签键盘可达'
 check('sections: 分区文案双语齐全', () => {
   const dictSrc = panel.match(/const I18N=(\{[\s\S]*?\}\});/)[1];
   const I18N = vm.runInNewContext('(' + dictSrc + ')');
-  for (const key of ['secTabsLabel', 'secOverview', 'secBilling', 'secInsights',
+  for (const key of ['secTabsLabel', 'secConnect', 'secOverview', 'secBilling', 'secInsights',
     'secAudit', 'secOptimize', 'secSettings']) {
     assert.ok(I18N.zh[key]?.length, `zh ${key}`);
     assert.ok(I18N.en[key]?.length, `en ${key}`);

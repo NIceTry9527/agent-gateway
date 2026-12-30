@@ -771,10 +771,11 @@ export function createGateway(cfg, deps = {}) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.8.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.8.1', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
       connections: cfg.connections || [],
+      connected: (cfg.connections || []).length > 0,
       clientCandidates: CLIENT_CANDIDATES,
       mode: cfg.mode, preset: cfg.preset, privacy: cfg.privacy,
       debugUntil: cfg.privacy === 'debug' ? state.debugUntil : null,
@@ -1025,13 +1026,31 @@ export function createGateway(cfg, deps = {}) {
           if (url.pathname === '/__panel/api/cancel-queued') { semGlobal.cancelAll(); return sendJson(res, 200, { ok: true }); }
           if (url.pathname === '/__panel/api/purge') return sendJson(res, 200, { ok: true, report: purge() });
           if (url.pathname === '/__panel/api/wizard') {
-            // v0.8.0: detect running software + its existing provider config.
+            // v0.8.1: connect-first; detect running software + its existing provider config.
             // The client only names an app/profile; file paths always come
             // from the server-side known locations, never from the request.
             const discover = () => discoverApps(deps.discover || {});
             if (payload.action === 'discover') {
               const d = await discover();
-              return sendJson(res, 200, { ok: true, ...d, connections: cfg.connections || [] });
+              // Conversations already flowing through the gateway: a
+              // request in flight or one in the last 5 minutes counts as
+              // running, merged ahead of index-only signals.
+              const now = Date.now();
+              const live = [...state.conversations.values()]
+                .filter(c => !c.archived && c.lastAt && now - c.lastAt <= 30 * 60000)
+                .map(c => ({ appId: null, appName: c.agent || 'gateway', conversationId: c.id,
+                  title: c.id, updatedAt: c.lastAt, updatedMs: c.lastAt, ageMs: now - c.lastAt,
+                  state: state.running > 0 || now - c.lastAt <= 5 * 60000 ? 'running' : 'recent',
+                  running: state.running > 0 || now - c.lastAt <= 5 * 60000,
+                  reason: 'gateway-live', source: 'gateway', model: c.model || null, requests: c.requests }))
+                .sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0));
+              const activeConversations = [...live.filter(c => c.running),
+                ...(d.activeConversations || []), ...live.filter(c => !c.running)];
+              return sendJson(res, 200, { ok: true, ...d, activeConversations,
+                runningConversations: activeConversations.filter(c => c.running),
+                liveConversations: live,
+                connections: cfg.connections || [],
+                connected: (cfg.connections || []).length > 0 });
             }
             if (payload.action === 'preview' || payload.action === 'apply') {
               const d = await discover();

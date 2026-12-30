@@ -24,7 +24,7 @@ rl.on('line', async line => {
   const reply = result => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n');
   if (msg.method === 'initialize') {
     reply({ protocolVersion: msg.params?.protocolVersion || '2024-11-05',
-      capabilities: { tools: {} }, serverInfo: { name: 'agent-gateway-statusline', version: '0.8.0' } });
+      capabilities: { tools: {} }, serverInfo: { name: 'agent-gateway-statusline', version: '0.8.1' } });
   } else if (msg.method === 'tools/list') {
     reply({ tools: [{ name: 'statusline', description: 'One-line gateway status: model, cache %, context %, TPS',
       inputSchema: { type: 'object', properties: {} } }] });

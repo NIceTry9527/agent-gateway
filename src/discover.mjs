@@ -1,4 +1,4 @@
-// v0.8.0 connect wizard: recognise software that is actually running,
+// v0.8.1 connect-first wizard: recognise software that is actually running,
 // read its existing provider config (never secret values), and plan a
 // connect that KEEPS the user's third-party provider: the gateway upstream
 // becomes that provider, the app's baseURL is pointed at the gateway, and
@@ -283,21 +283,67 @@ export function readAppProfiles(app, home) {
     profiles: profiles.filter(p => { const k = p.configFile + '|' + p.field; return seen.has(k) ? false : seen.add(k); }) };
 }
 // Existing conversation titles only (index metadata; bodies never read).
-export function readConversationTitles(app, home, limit = 20) {
+export function parseTimeMs(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number' && isFinite(v)) return v < 1e12 ? v * 1000 : v;
+  const n = Date.parse(String(v));
+  return isFinite(n) ? n : null;
+}
+export function readConversationTitles(app, home, limit = 50) {
   const out = [];
   for (const file of app.index(home)) {
-    let text; try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
+    let text, mtimeMs = null;
+    try { text = fs.readFileSync(file, 'utf8'); mtimeMs = fs.statSync(file).mtimeMs; } catch { continue; }
     for (const line of text.split(/\r?\n/)) {
       if (!line.trim()) continue;
       try {
         const j = JSON.parse(line);
         const title = clean(j.thread_name || j.title || j.name || '', 120);
-        if (title) out.push({ id: clean(j.id || j.thread_id || title, 80), title,
-          updatedAt: j.updated_at || j.updatedAt || null });
+        if (!title) continue;
+        const updatedAt = j.updated_at || j.updatedAt || j.last_at || j.lastAt
+          || j.last_message_at || j.lastMessageAt || j.timestamp || null;
+        out.push({ id: clean(j.id || j.thread_id || j.session_id || title, 80), title,
+          updatedAt, updatedMs: parseTimeMs(updatedAt), indexMtimeMs: mtimeMs,
+          status: clean(j.status || j.state || (j.running ? 'running' : '') || (j.active ? 'active' : ''), 40) || null });
       } catch { /* skip malformed index lines */ }
-      if (out.length >= limit) return out;
     }
   }
+  out.sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0));
+  return out.slice(0, limit);
+}
+// Which conversation is running right now? Signals, strongest first:
+// explicit status in the index, the app window title naming the
+// conversation, or an index update in the last few minutes. Older ones
+// are "recent" (<=30 min) or idle. Titles/metadata only, never bodies.
+export const RUNNING_RECENT_MS = 5 * 60000;
+export const RECENT_MS = 30 * 60000;
+export function classifyConversationActivity(conv, { now = Date.now(), windowTitle = '', appRunning = true } = {}) {
+  const updatedMs = conv.updatedMs ?? parseTimeMs(conv.updatedAt);
+  const ageMs = updatedMs == null ? null : Math.max(0, now - updatedMs);
+  const status = String(conv.status || '').toLowerCase();
+  let state = 'idle', reason = 'idle';
+  if (!appRunning) { state = 'idle'; reason = 'app-not-running'; }
+  else if (/running|active|working|streaming|generating|in[_ \-]?progress/.test(status)) { state = 'running'; reason = 'status'; }
+  else if (conv.title && windowTitle && windowTitle.toLowerCase().includes(conv.title.toLowerCase())) { state = 'running'; reason = 'window-title'; }
+  else if (ageMs != null && ageMs <= RUNNING_RECENT_MS) { state = 'running'; reason = 'updated-just-now'; }
+  else if (ageMs != null && ageMs <= RECENT_MS) { state = 'recent'; reason = 'updated-recently'; }
+  return { ...conv, updatedMs, ageMs, state, running: state === 'running', reason };
+}
+// Every conversation of every running app, running ones first, so the
+// panel can show all of them at once and auto-follow the active one.
+export function activeConversationsFromApps(apps, { now = Date.now() } = {}) {
+  const out = [];
+  for (const app of apps || []) {
+    for (const conv of app.conversations || []) {
+      const c = classifyConversationActivity(conv,
+        { now, windowTitle: app.windowTitle || '', appRunning: app.running !== false });
+      out.push({ appId: app.id, appName: app.name, conversationId: c.id, title: c.title,
+        updatedAt: c.updatedAt, updatedMs: c.updatedMs, ageMs: c.ageMs,
+        state: c.state, running: c.running, reason: c.reason, source: 'index' });
+    }
+  }
+  const rank = { running: 0, recent: 1, idle: 2 };
+  out.sort((a, b) => rank[a.state] - rank[b.state] || (b.updatedMs || 0) - (a.updatedMs || 0));
   return out;
 }
 
@@ -432,7 +478,7 @@ export function restoreConnection(cfg, connectionId) {
 }
 
 // ---------- top-level discovery ----------
-export async function discoverApps({ home, platform = process.platform, execFileImpl, processList = null } = {}) {
+export async function discoverApps({ home, platform = process.platform, execFileImpl, processList = null, now = Date.now() } = {}) {
   const h = home || process.env.HOME || process.env.USERPROFILE || '';
   const processes = await listProcesses({ platform, execFileImpl, processList });
   const running = matchRunningApps(processes);
@@ -443,13 +489,23 @@ export async function discoverApps({ home, platform = process.platform, execFile
       conversations: readConversationTitles(app, h), configFiles };
   };
   const runningApps = running.map(enrich);
+  for (const app of runningApps)
+    app.conversations = app.conversations.map(c => classifyConversationActivity(c,
+      { now, windowTitle: app.windowTitle || '', appRunning: true }));
   const runningIds = new Set(runningApps.map(a => a.id));
   const installedApps = KNOWN_APPS.filter(a => !runningIds.has(a.id))
     .map(app => enrich({ id: app.id, name: app.name, category: app.category, protocol: app.protocol }))
     .filter(a => a.configFiles.length || a.profiles.length);
-  const autoSelect = runningApps.find(a => a.profiles.length) || runningApps[0]
+  const activeConversations = activeConversationsFromApps(runningApps, { now });
+  const runningConversations = activeConversations.filter(c => c.running);
+  const autoConv = runningConversations[0] || activeConversations.find(c => c.state === 'recent') || null;
+  const autoSelect = (autoConv && runningApps.find(a => a.id === autoConv.appId))
+    || runningApps.find(a => a.profiles.length) || runningApps[0]
     || installedApps.find(a => a.profiles.length) || installedApps[0] || null;
-  return { running: runningApps, installed: installedApps,
+  return { running: runningApps, installed: installedApps, scannedAt: now,
+    activeConversations, runningConversations,
+    autoSelectConversation: autoConv
+      ? { appId: autoConv.appId, conversationId: autoConv.conversationId, title: autoConv.title, state: autoConv.state } : null,
     autoSelectId: autoSelect?.id || null,
     reason: runningApps.length ? null
       : 'no known model software process was detected (it may be closed, running under a generic host process, or not in the known list); pick the software manually and fill in its current provider base URL and model',

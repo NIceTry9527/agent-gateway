@@ -238,7 +238,7 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
 .audit-hit{padding:9px 13px;border:1px solid var(--border);background:var(--inset);border-radius:12px;margin-bottom:8px}
 .audit-hit .ex{color:var(--muted);font-size:12.5px;word-break:break-all}
 .chip{display:inline-block;border:1px solid var(--border-strong);border-radius:99px;padding:1px 10px;font-size:12px;font-weight:700;margin-right:6px}
-#wizardDlg{max-width:640px;max-height:90vh;overflow:auto;line-height:1.6}
+#wizardDlg{line-height:1.6}
 #wizardDlg select{max-width:100%}#wizardDlg li+li{margin-top:6px}
 #wizardDlg button:disabled{cursor:default;opacity:.6}
 #wizardDlg footer{border-top:1px solid var(--border);padding-top:14px;margin-top:16px}
@@ -265,6 +265,22 @@ color:var(--muted);box-shadow:none;transition:all .3s var(--spring)}
 .section-tabs button:hover{color:var(--text);transform:none}
 .section-tabs button.on{background:var(--text);color:var(--bg)}
 .section-panel[hidden]{display:none}
+.section-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.section-tabs button .lock{font-size:11px;margin-left:5px}
+#connectLockNote{display:none;border:1px solid rgba(255,159,10,.55);border-radius:14px;
+padding:11px 16px;margin-bottom:10px;font-weight:650;background:var(--card)}
+body.panel-locked #connectLockNote{display:block}
+.connect-card{line-height:1.6}.connect-card select{max-width:100%}
+.connect-card footer{border-top:1px solid var(--border);padding-top:14px;margin-top:16px}
+.connect-card footer button:last-child{margin-left:auto}
+#wizardActiveList{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin:10px 0}
+.active-conv{border:1px solid var(--border);border-radius:14px;padding:11px 13px;cursor:pointer;background:var(--inset)}
+.active-conv:hover{border-color:var(--border-strong)}
+.active-conv.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.active-conv .t{font-weight:700;overflow-wrap:anywhere}
+.active-conv .m{color:var(--muted);font-size:12px;margin-top:3px;overflow-wrap:anywhere}
+.state-dot{display:inline-block;width:8px;height:8px;border-radius:99px;margin-right:6px;background:var(--faint)}
+.state-running{background:var(--green)}.state-recent{background:var(--orange)}
 .section-panel{animation:rise .45s var(--spring) both}
 #section-overview .grid{gap:10px;margin-bottom:10px}
 #section-overview .grid .card{padding:10px 14px 9px}
@@ -287,7 +303,7 @@ color:var(--muted);box-shadow:none;transition:all .3s var(--spring)}
 .overview-summary .model-row{padding:8px 11px;margin-bottom:7px}
 @media(max-width:760px){.section-tabs button{padding:7px 11px}.overview-charts canvas{height:160px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-</style></head><body>
+</style></head><body class="panel-locked">
 <div class="wrap">
 <header class="topbar">
  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="var(--bg)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 9 7l4 7 3-4 4 7"/><circle cx="9" cy="7" r="1.6" fill="var(--bg)" stroke="none"/><circle cx="20" cy="17" r="1.6" fill="var(--bg)" stroke="none"/></svg></div>
@@ -303,15 +319,57 @@ color:var(--muted);box-shadow:none;transition:all .3s var(--spring)}
  </div>
 </header>
 <div id="debugbar" data-i18n="debugBar">⚠ 调试隐私模式已开启：完整请求/响应正在记录，将自动切回严格模式。</div>
+<div id="connectLockNote" role="status" data-i18n="connectLockNote">尚未接入任何软件：先在「接入」页完成接入，监控墙、费用对账、数据洞察等数据区才会解锁。</div>
 <nav class="section-tabs" id="sectionTabs" role="tablist" aria-label="Sections">
- <button type="button" role="tab" id="sectionTab-overview" data-section="overview" aria-controls="section-overview" aria-selected="true" data-i18n="secOverview">监控墙</button>
- <button type="button" role="tab" id="sectionTab-billing" data-section="billing" aria-controls="section-billing" aria-selected="false" tabindex="-1" data-i18n="secBilling">费用对账</button>
- <button type="button" role="tab" id="sectionTab-insights" data-section="insights" aria-controls="section-insights" aria-selected="false" tabindex="-1" data-i18n="secInsights">数据洞察</button>
- <button type="button" role="tab" id="sectionTab-audit" data-section="audit" aria-controls="section-audit" aria-selected="false" tabindex="-1" data-i18n="secAudit">审计预检</button>
- <button type="button" role="tab" id="sectionTab-optimize" data-section="optimize" aria-controls="section-optimize" aria-selected="false" tabindex="-1" data-i18n="secOptimize">优化与拆分</button>
- <button type="button" role="tab" id="sectionTab-settings" data-section="settings" aria-controls="section-settings" aria-selected="false" tabindex="-1" data-i18n="secSettings">设置</button>
+ <button type="button" role="tab" id="sectionTab-connect" data-section="connect" aria-controls="section-connect" aria-selected="true" data-i18n="secConnect">接入</button>
+ <button type="button" role="tab" id="sectionTab-overview" data-section="overview" aria-controls="section-overview" aria-selected="false" tabindex="-1" disabled data-i18n="secOverview">监控墙</button>
+ <button type="button" role="tab" id="sectionTab-billing" data-section="billing" aria-controls="section-billing" aria-selected="false" tabindex="-1" disabled data-i18n="secBilling">费用对账</button>
+ <button type="button" role="tab" id="sectionTab-insights" data-section="insights" aria-controls="section-insights" aria-selected="false" tabindex="-1" disabled data-i18n="secInsights">数据洞察</button>
+ <button type="button" role="tab" id="sectionTab-audit" data-section="audit" aria-controls="section-audit" aria-selected="false" tabindex="-1" disabled data-i18n="secAudit">审计预检</button>
+ <button type="button" role="tab" id="sectionTab-optimize" data-section="optimize" aria-controls="section-optimize" aria-selected="false" tabindex="-1" disabled data-i18n="secOptimize">优化与拆分</button>
+ <button type="button" role="tab" id="sectionTab-settings" data-section="settings" aria-controls="section-settings" aria-selected="false" tabindex="-1" disabled data-i18n="secSettings">设置</button>
 </nav>
-<section class="section-panel" id="section-overview" data-section-panel="overview" role="tabpanel" aria-labelledby="sectionTab-overview">
+<section class="section-panel" id="section-connect" data-section-panel="connect" role="tabpanel" aria-labelledby="sectionTab-connect">
+<div class="card connect-card" id="wizardDlg" aria-labelledby="wizardTitle"><h3 id="wizardTitle" data-i18n="wizard">接入向导</h3>
+<p class="muted" data-i18n="wizardKeepNote">自动识别正在运行的软件和它现有的第三方供应商：网关上游设为原供应商，只把软件 baseURL 指向网关，继续用原第三方、原模型。应用前先预览，只改指定文件字段，可一键还原。</p>
+<div id="wizardAuto" class="mini" style="line-height:1.8"></div>
+<div class="toolbar"><span id="wizardScanStatus" class="muted" data-i18n="wizardScanning">正在自动扫描正在运行的软件与对话…</span>
+<label><input type="checkbox" id="wizardAutoFollow" checked> <span data-i18n="wizardAutoFollow">自动跟随正在跑的对话</span></label>
+<button id="wizardRescan" data-i18n="wizardRescan">立即重新扫描</button></div>
+<div class="k" data-i18n="wizardActiveTitle">正在跑 / 最近的对话（全部列出，点选切换）</div>
+<div id="wizardActiveList"></div>
+<div class="toolbar"><label data-i18n="wizardRunning">正在运行 / 已安装</label><select id="wizardRunning" aria-label="running"></select></div>
+<div class="toolbar"><label data-i18n="wizardProfile">现有供应商配置</label><select id="wizardProfile" aria-label="profile"></select></div>
+<div class="toolbar"><label data-i18n="wizardConversation">现有对话（可选）</label><select id="wizardConversation" aria-label="conversation"></select></div>
+<div class="toolbar"><button id="wizardPreviewBtn" data-i18n="wizardPreview">预览将改什么</button><button id="wizardApply" class="primary" disabled data-i18n="wizardApply">确认接入（保留原第三方）</button></div>
+<div id="wizardPreview" class="mini" style="line-height:1.8;overflow-wrap:anywhere"></div>
+<div class="toolbar"><label data-i18n="wizardRestoreLabel">已接入记录</label><select id="wizardConnections" aria-label="connections"></select><button id="wizardRestore" data-i18n="wizardRestore">一键还原原地址</button></div>
+<hr>
+<div class="mini" data-i18n="wizardManualNote">检测不到时手动选软件，填它现在的供应商地址与模型；网关上游自动设好，你只需把软件 baseURL 改成网关地址。订阅登录、不能改接口地址的软件无法接入。</div>
+<div class="toolbar"><select id="wizardCandidate" aria-label="candidate"></select>
+<select id="wizardProtocol" aria-label="protocol"><option value="chat">OpenAI Chat / Responses</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="ollama">Ollama</option></select>
+<input id="wizardManualBase" data-i18n-ph="wizardManualBasePh" placeholder="现有供应商 base URL" size="28">
+<input id="wizardManualModel" data-i18n-ph="wizardManualModelPh" placeholder="模型名" size="16">
+<button id="wizardManualPreview" data-i18n="wizardPreview">预览将改什么</button>
+<button id="wizardManualApply" class="primary" disabled data-i18n="wizardManualApply">确认并设置网关上游</button></div>
+<div class="toolbar"><span data-i18n="guide2">将客户端的 baseURL 改为下列地址</span><code id="wizardBase"></code><button id="wizardCopy" data-i18n="wizardCopy">复制接入配置</button><span id="wizardCopyOut" class="muted"></span></div>
+<div class="chart-note" id="wizardPaths"></div>
+<div class="mini"><span data-i18n="guide3">选择已启用的模型名，保存后运行本地自检。</span> <b id="wizardModels"></b></div>
+<hr>
+<div class="mini" data-i18n="wizardUpstreamNote">换第三方供应商：在这里改网关上游即可，软件不用再动。</div>
+<div class="toolbar"><select id="wizardUpstreamModel" aria-label="upstream model"></select>
+<input id="wizardUpstreamBase" data-i18n-ph="wizardManualBasePh" placeholder="新供应商 base URL" size="28">
+<input id="wizardUpstreamName" data-i18n-ph="wizardManualModelPh" placeholder="上游模型名" size="16">
+<button id="wizardUpstreamSave" data-i18n="wizardUpstreamSave">保存上游</button><span id="wizardUpstreamOut" class="muted"></span></div>
+<div class="mini muted" data-i18n="guideExamples"></div>
+<div class="chart-note" data-i18n="guideLimits"></div>
+<p id="wizardBody" class="muted" data-i18n="probing">探测中…</p>
+<div class="toolbar"><button id="wizardTest" class="primary" data-i18n="wizardTest">本地自检</button><span class="muted" data-i18n="mockNote"></span></div>
+<div id="wizardResult" role="status" aria-live="polite"></div>
+<footer class="toolbar"><span class="muted" data-i18n="guidePreset"></span><button data-wpreset="saver" data-i18n="presetSaver">省钱</button> <button data-wpreset="balanced" data-i18n="presetBalanced">均衡</button> <button data-wpreset="speed" data-i18n="presetSpeed">极速</button>
+<button id="wizardDoneBtn" data-i18n="wizardDone">完成，进入监控墙</button></footer></div>
+</section>
+<section class="section-panel" id="section-overview" data-section-panel="overview" role="tabpanel" aria-labelledby="sectionTab-overview" hidden>
 <div class="viewport" id="viewport"><div class="track" id="track">
 <section class="view" id="viewMonitor" aria-label="Monitor">
 <div class="grid" id="kpis"></div>
@@ -503,39 +561,7 @@ color:var(--muted);box-shadow:none;transition:all .3s var(--spring)}
 <dialog id="auditDlg"><h3 data-i18n="auditConfirmTitle">审计预检拦截，确认发送？</h3><div id="auditConfirmBody"></div>
 <p class="muted" data-i18n="auditConfirmNote">确认后密钥与个人信息仍会自动脱敏再发送；取消则不发出。</p>
 <button id="auditYes" class="primary" data-i18n="auditSend">脱敏后发送</button> <button id="auditNo" data-i18n="auditCancel">不发送</button></dialog>
-<dialog id="wizardDlg" aria-labelledby="wizardTitle"><h3 id="wizardTitle" data-i18n="wizard">接入向导</h3>
-<p class="muted" data-i18n="wizardKeepNote">自动识别正在运行的软件和它现有的第三方供应商：网关上游设为原供应商，只把软件 baseURL 指向网关，继续用原第三方、原模型。应用前先预览，只改指定文件字段，可一键还原。</p>
-<div id="wizardAuto" class="mini" style="line-height:1.8"></div>
-<div class="toolbar"><label data-i18n="wizardRunning">正在运行 / 已安装</label><select id="wizardRunning" aria-label="running"></select></div>
-<div class="toolbar"><label data-i18n="wizardProfile">现有供应商配置</label><select id="wizardProfile" aria-label="profile"></select></div>
-<div class="toolbar"><label data-i18n="wizardConversation">现有对话（可选）</label><select id="wizardConversation" aria-label="conversation"></select></div>
-<div class="toolbar"><button id="wizardPreviewBtn" data-i18n="wizardPreview">预览将改什么</button><button id="wizardApply" class="primary" disabled data-i18n="wizardApply">确认接入（保留原第三方）</button></div>
-<div id="wizardPreview" class="mini" style="line-height:1.8;overflow-wrap:anywhere"></div>
-<div class="toolbar"><label data-i18n="wizardRestoreLabel">已接入记录</label><select id="wizardConnections" aria-label="connections"></select><button id="wizardRestore" data-i18n="wizardRestore">一键还原原地址</button></div>
-<hr>
-<div class="mini" data-i18n="wizardManualNote">检测不到时手动选软件，填它现在的供应商地址与模型；网关上游自动设好，你只需把软件 baseURL 改成网关地址。订阅登录、不能改接口地址的软件无法接入。</div>
-<div class="toolbar"><select id="wizardCandidate" aria-label="candidate"></select>
-<select id="wizardProtocol" aria-label="protocol"><option value="chat">OpenAI Chat / Responses</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="ollama">Ollama</option></select>
-<input id="wizardManualBase" data-i18n-ph="wizardManualBasePh" placeholder="现有供应商 base URL" size="28">
-<input id="wizardManualModel" data-i18n-ph="wizardManualModelPh" placeholder="模型名" size="16">
-<button id="wizardManualPreview" data-i18n="wizardPreview">预览将改什么</button>
-<button id="wizardManualApply" class="primary" disabled data-i18n="wizardManualApply">确认并设置网关上游</button></div>
-<div class="toolbar"><span data-i18n="guide2">将客户端的 baseURL 改为下列地址</span><code id="wizardBase"></code><button id="wizardCopy" data-i18n="wizardCopy">复制接入配置</button><span id="wizardCopyOut" class="muted"></span></div>
-<div class="chart-note" id="wizardPaths"></div>
-<div class="mini"><span data-i18n="guide3">选择已启用的模型名，保存后运行本地自检。</span> <b id="wizardModels"></b></div>
-<hr>
-<div class="mini" data-i18n="wizardUpstreamNote">换第三方供应商：在这里改网关上游即可，软件不用再动。</div>
-<div class="toolbar"><select id="wizardUpstreamModel" aria-label="upstream model"></select>
-<input id="wizardUpstreamBase" data-i18n-ph="wizardManualBasePh" placeholder="新供应商 base URL" size="28">
-<input id="wizardUpstreamName" data-i18n-ph="wizardManualModelPh" placeholder="上游模型名" size="16">
-<button id="wizardUpstreamSave" data-i18n="wizardUpstreamSave">保存上游</button><span id="wizardUpstreamOut" class="muted"></span></div>
-<div class="mini muted" data-i18n="guideExamples"></div>
-<div class="chart-note" data-i18n="guideLimits"></div>
-<p id="wizardBody" class="muted" data-i18n="probing">探测中…</p>
-<div class="toolbar"><button id="wizardTest" class="primary" data-i18n="wizardTest">本地自检</button><span class="muted" data-i18n="mockNote"></span></div>
-<div id="wizardResult" role="status" aria-live="polite"></div>
-<footer class="toolbar"><span class="muted" data-i18n="guidePreset"></span><button data-wpreset="saver" data-i18n="presetSaver">省钱</button> <button data-wpreset="balanced" data-i18n="presetBalanced">均衡</button> <button data-wpreset="speed" data-i18n="presetSpeed">极速</button>
-<button onclick="document.getElementById('wizardDlg').close()" data-i18n="wizardDone">跳过/完成</button></footer></dialog>
+
 <div id="palette"><div class="box"><input id="paletteInput" data-i18n-ph="paletteSearch" placeholder="搜索功能…"><div id="paletteList"></div></div></div>
 
 <script>
@@ -566,8 +592,8 @@ exportRedacted:'导出（脱敏）',configPrivacyCleanup:'配置 / 隐私 / 清�
 eventsTitle:'事件 / 异常通知',thanksTitle:'关于 · 特别感谢 / Special Thanks',
 thanksBody:'本版本未借用第三方代码（零运行时依赖，图表为手写 Canvas）。后续借用开源项目时将在此逐个列出项目、作者、许可证、借用内容与仓库完整网址。',
 billTitle:'费用明细',billNote:'理论费用按配置单价与倍率计算，仅供参考；实际计费规则以服务方说明为准。',close:'关闭',
-confirmSwitchTitle:'确认切换模型？',switch:'切换',dontSwitch:'不切换',probing:'探测中…',wizardTest:'本地自检',wizardDone:'完成',guidePreset:'应用预设（可选）',
-paletteSearch:'搜索功能…',secTabsLabel:'面板分区',secOverview:'监控墙',secBilling:'费用对账',secInsights:'数据洞察',secAudit:'审计预检',secOptimize:'优化与拆分',secSettings:'设置',viewMonitor:'监控墙',viewRing:'圆环',ringTitle:'核心圆环',ringQuota:'额度剩余',ringMore:'更多',ringSettings:'设置与清理',swipeHint:'横滑 / 方向键切换视图 · 双击空白处切换',ringCostNote:'理论费用，仅供参考',ringTtftNote:'首字延迟',ringTpsNote:'流式输出速度',cmdViewMonitor:'切换到监控墙',cmdViewRing:'切换到圆环视图',themeToggle:'切换深色 / 浅色',cmdTheme:'切换深色 / 浅色主题',
+confirmSwitchTitle:'确认切换模型？',switch:'切换',dontSwitch:'不切换',probing:'探测中…',wizardTest:'本地自检',wizardDone:'完成，进入监控墙',guidePreset:'应用预设（可选）',
+paletteSearch:'搜索功能…',secTabsLabel:'面板分区',secConnect:'接入',connectLockNote:'尚未接入任何软件：先在「接入」页完成接入，监控墙、费用对账、数据洞察等数据区才会解锁。',wizardScanning:'正在自动扫描正在运行的软件与对话…',wizardAutoFollow:'自动跟随正在跑的对话',wizardRescan:'立即重新扫描',wizardActiveTitle:'正在跑 / 最近的对话（全部列出，点选切换）',wizardScanLine:'已扫描 {time} · 正在跑 {n} 个对话 · 每 5 秒自动刷新',wizardStateRunning:'正在跑',wizardStateRecent:'最近活跃',wizardStateIdle:'空闲',wizardNoActive:'还没发现正在跑的对话：打开 DSH/Codex/Orca 等软件并开始一个对话，这里会自动出现。',wizardConnectThis:'接入这个',wizardSelected:'已选中',secOverview:'监控墙',secBilling:'费用对账',secInsights:'数据洞察',secAudit:'审计预检',secOptimize:'优化与拆分',secSettings:'设置',viewMonitor:'监控墙',viewRing:'圆环',ringTitle:'核心圆环',ringQuota:'额度剩余',ringMore:'更多',ringSettings:'设置与清理',swipeHint:'横滑 / 方向键切换视图 · 双击空白处切换',ringCostNote:'理论费用，仅供参考',ringTtftNote:'首字延迟',ringTpsNote:'流式输出速度',cmdViewMonitor:'切换到监控墙',cmdViewRing:'切换到圆环视图',themeToggle:'切换深色 / 浅色',cmdTheme:'切换深色 / 浅色主题',
 subLine:'v{version} · 运行 {sec}s · 并发 {running} · 排队 {queued} · 内存 {rss}MB · {backend}',
 currentPreset:'当前: {name}',presetCustom:'自定义',
 kpiModel:'当前模型',kpiCache:'缓存命中',kpiContext:'上下文占用',kpiTodayCost:'今日费用',kpiTtft:'首字 TTFT',kpiTps:'出字速度',kpiAnomalies:'近1小时异常',
@@ -667,8 +693,8 @@ exportRedacted:'Export (redacted)',configPrivacyCleanup:'Config / Privacy / Clea
 eventsTitle:'Events / Notifications',thanksTitle:'About · Special Thanks',
 thanksBody:'This version uses no third-party code (zero runtime dependencies, hand-written Canvas charts). If open-source code is adopted later, each project, author, license, borrowed part and full repository URL will be listed here.',
 billTitle:'Cost detail',billNote:'Theoretical cost is calculated from configured unit prices and ratio, for reference only; actual billing rules are as stated by the provider.',close:'Close',
-confirmSwitchTitle:'Switch model?',switch:'Switch',dontSwitch:'Keep current',probing:'Checking…',wizardTest:'Run local check',wizardDone:'Done',guidePreset:'Apply preset (optional)',
-paletteSearch:'Search features…',secTabsLabel:'Panel sections',secOverview:'Monitor',secBilling:'Billing',secInsights:'Insights',secAudit:'Audit',secOptimize:'Optimize & split',secSettings:'Settings',viewMonitor:'Monitor',viewRing:'Rings',ringTitle:'Activity rings',ringQuota:'Quota left',ringMore:'More',ringSettings:'Settings & cleanup',swipeHint:'Swipe or use arrow keys to switch views · double-click empty space',ringCostNote:'Theoretical cost, for reference only',ringTtftNote:'Time to first token',ringTpsNote:'Streaming output speed',cmdViewMonitor:'Switch to monitor view',cmdViewRing:'Switch to rings view',themeToggle:'Toggle dark / light',cmdTheme:'Toggle dark / light theme',
+confirmSwitchTitle:'Switch model?',switch:'Switch',dontSwitch:'Keep current',probing:'Checking…',wizardTest:'Run local check',wizardDone:'Done, go to Monitor',guidePreset:'Apply preset (optional)',
+paletteSearch:'Search features…',secTabsLabel:'Panel sections',secConnect:'Connect',connectLockNote:'No software connected yet: finish connecting on the Connect tab first; Monitor, Billing, Insights and other data sections unlock after that.',wizardScanning:'Auto-scanning running software and conversations…',wizardAutoFollow:'Auto-follow the running conversation',wizardRescan:'Rescan now',wizardActiveTitle:'Running / recent conversations (all listed, click to switch)',wizardScanLine:'Scanned {time} · {n} conversation(s) running · auto-refresh every 5s',wizardStateRunning:'running',wizardStateRecent:'recently active',wizardStateIdle:'idle',wizardNoActive:'No running conversation found yet: open DSH/Codex/Orca and start a conversation; it will appear here automatically.',wizardConnectThis:'Connect this',wizardSelected:'selected',secOverview:'Monitor',secBilling:'Billing',secInsights:'Insights',secAudit:'Audit',secOptimize:'Optimize & split',secSettings:'Settings',viewMonitor:'Monitor',viewRing:'Rings',ringTitle:'Activity rings',ringQuota:'Quota left',ringMore:'More',ringSettings:'Settings & cleanup',swipeHint:'Swipe or use arrow keys to switch views · double-click empty space',ringCostNote:'Theoretical cost, for reference only',ringTtftNote:'Time to first token',ringTpsNote:'Streaming output speed',cmdViewMonitor:'Switch to monitor view',cmdViewRing:'Switch to rings view',themeToggle:'Toggle dark / light',cmdTheme:'Toggle dark / light theme',
 subLine:'v{version} · up {sec}s · running {running} · queued {queued} · memory {rss}MB · {backend}',
 currentPreset:'Current: {name}',presetCustom:'custom',
 kpiModel:'Current model',kpiCache:'Cache hit',kpiContext:'Context used',kpiTodayCost:'Cost today',kpiTtft:'TTFT',kpiTps:'Output speed',kpiAnomalies:'Anomalies (1h)',
@@ -821,7 +847,7 @@ function fitViewport(){const el=view==='ring'?$('viewRing'):$('viewMonitor');
  $('viewport').style.height=Math.max(el.scrollHeight,el.offsetHeight)+'px'}
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>fitViewport());
  ro.observe(document.getElementById('viewMonitor'));ro.observe(document.getElementById('viewRing'))}
-function setView(v,animate=true){view=v;localStorage.setItem('ag-view',v);
+function setView(v,animate=true){if(panelLocked){setSection('connect',false);return}view=v;localStorage.setItem('ag-view',v);
  if(typeof section!=='undefined'&&section!=='overview'&&animate)setSection('overview');
  const track=$('track');
  if(!animate||reduced)track.style.transition='none';
@@ -834,20 +860,40 @@ function setView(v,animate=true){view=v;localStorage.setItem('ag-view',v);
  fitViewport();setTimeout(fitViewport,700);}
 
 /* ---- section tabs: only the chosen section is expanded ---- */
-const SECTIONS=['overview','billing','insights','audit','optimize','settings'];
+const SECTIONS=['connect','overview','billing','insights','audit','optimize','settings'];
 let section=new URLSearchParams(location.search).get('section')||localStorage.getItem('ag-section');
-if(!SECTIONS.includes(section))section='overview';
-function setSection(name,remember=true){if(!SECTIONS.includes(name))name='overview';section=name;
+if(!SECTIONS.includes(section))section='connect';
+/* Connect-first: until a connection record exists the data sections
+   stay locked and the panel opens on Connect. Already-connected
+   installs (config connections) unlock straight to the monitor wall. */
+let panelLocked=true,lockChecked=false;
+function setPanelLocked(locked,goOverview){
+ const was=panelLocked;panelLocked=locked;lockChecked=true;
+ document.body.classList.toggle('panel-locked',locked);
+ document.querySelectorAll('#sectionTabs [data-section]').forEach(b=>{
+  b.disabled=locked&&b.dataset.section!=='connect';
+  b.title=locked&&b.dataset.section!=='connect'?t('connectLockNote'):''});
+ $('viewMonitorBtn').disabled=locked;$('viewRingBtn').disabled=locked;
+ const done=$('wizardDoneBtn');if(done)done.disabled=locked;
+ if(locked){if(section!=='connect')setSection('connect',false);startWizardPolling()}
+ else if(was&&goOverview)setSection('overview');
+ else if(!locked&&section==='connect')startWizardPolling();}
+function setSection(name,remember=true){if(!SECTIONS.includes(name))name='connect';
+ if(panelLocked&&name!=='connect')name='connect';
+ section=name;
  if(remember)localStorage.setItem('ag-section',name);
  document.querySelectorAll('[data-section-panel]').forEach(el=>el.hidden=el.dataset.sectionPanel!==name);
  document.querySelectorAll('#sectionTabs [data-section]').forEach(b=>{const on=b.dataset.section===name;
   b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});
  if(name==='overview')fitViewport();
- if(typeof S!=='undefined'&&S)refresh();}
+ if(name==='connect'&&typeof startWizardPolling==='function')startWizardPolling();
+ if(name!=='connect'&&typeof stopWizardPolling==='function')stopWizardPolling();
+ if(typeof S!=='undefined'&&S&&!panelLocked)refresh();}
 document.querySelectorAll('#sectionTabs [data-section]').forEach(b=>b.onclick=()=>setSection(b.dataset.section));
 $('sectionTabs').addEventListener('keydown',e=>{if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
  e.preventDefault();const i=SECTIONS.indexOf(section);
- const n=e.key==='Home'?0:e.key==='End'?SECTIONS.length-1:(i+(e.key==='ArrowRight'?1:-1)+SECTIONS.length)%SECTIONS.length;
+ let n=e.key==='Home'?0:e.key==='End'?SECTIONS.length-1:(i+(e.key==='ArrowRight'?1:-1)+SECTIONS.length)%SECTIONS.length;
+ if(panelLocked)n=0;
  setSection(SECTIONS[n]);$('sectionTab-'+SECTIONS[n]).focus()});
 const countCache={};
 function countUp(el,target,suffix=''){if(target==null||!isFinite(target)){el.textContent='—';return}
@@ -1038,6 +1084,9 @@ function renderSoftware(){
  for(const id of ['softwareTable','ringSoftware']){const el=$(id);el.parentElement.hidden=!S.bySoftware;el.innerHTML=html}
 }
 async function refresh(){S=await(await api('/__panel/api/stats?range='+$('range').value+(selConv?'&conversation='+encodeURIComponent(selConv):''))).json();
+ const connected=S.connected===true||(S.connections||[]).length>0;
+ if(!lockChecked||connected===panelLocked)setPanelLocked(!connected,connected);
+ if(panelLocked){$('sub').textContent=t('subLine',{version:S.version,sec:Math.round(S.uptimeMs/1000),running:S.running,queued:S.queued,rss:S.rssMB,backend:S.credentialBackend});return}
  renderSoftware();
  const last=S.requests[S.requests.length-1];
  $('sub').textContent=t('subLine',{version:S.version,sec:Math.round(S.uptimeMs/1000),running:S.running,queued:S.queued,rss:S.rssMB,backend:S.credentialBackend});
@@ -1169,12 +1218,17 @@ $('wizardProtocol').onchange=guideAddress;
 let wizardPick=null,wizardDiscovery=null,wizardPlan=null,wizardManualPlan=null;
 function wizardApps(){return [...(wizardDiscovery?.running||[]),...(wizardDiscovery?.installed||[])]}
 function wizardCurrentApp(){return wizardApps().find(a=>a.id===$('wizardRunning').value)||null}
-function wizardFillProfiles(){const app=wizardCurrentApp();wizardPlan=null;$('wizardApply').disabled=true;$('wizardPreview').textContent='';
+let wizardProfileSig='';
+function wizardFillProfiles(keepConv){const app=wizardCurrentApp();
+ const sig=(app?.id||'')+'|'+(app?.profiles||[]).map(x=>x.id).join(',')+'|'+(app?.conversations||[]).map(c=>c.id+':'+(c.state||'')).join(',');
+ if(sig===wizardProfileSig){if(keepConv)$('wizardConversation').value=keepConv;return}
+ wizardProfileSig=sig;wizardPlan=null;$('wizardApply').disabled=true;$('wizardPreview').textContent='';
  const profs=app?.profiles||[];
  $('wizardProfile').innerHTML=profs.length?profs.map(pr=>`<option value="${escHtml(pr.id)}">${escHtml(pr.provider||pr.baseUrl)} · ${escHtml(pr.model||'—')} · ${escHtml(pr.protocol)} · ${escHtml(pr.baseUrl)}</option>`).join('')
   :`<option value="">${escHtml(t('wizardNoProfile'))}</option>`;
  const convs=app?.conversations||[];
- $('wizardConversation').innerHTML=`<option value="">${escHtml(t('wizardNoConv'))}</option>`+convs.map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.title)}</option>`).join('');
+ $('wizardConversation').innerHTML=`<option value="">${escHtml(t('wizardNoConv'))}</option>`+convs.map(c=>`<option value="${escHtml(c.id)}">${c.running?'● ':''}${escHtml(c.title)}${c.state?' · '+escHtml(t('wizardState'+c.state[0].toUpperCase()+c.state.slice(1))):''}</option>`).join('');
+ if(keepConv&&convs.some(c=>c.id===keepConv))$('wizardConversation').value=keepConv;
  if(profs[0]){wizardPick={protocol:profs[0].protocol==='responses'?'chat':profs[0].protocol,model:profs[0].model};
   if(S?.features?.[wizardPick.protocol]!==false)$('wizardProtocol').value=wizardPick.protocol;guideAddress();
   if(profs[0].model)$('wizardModels').textContent=profs[0].model}}
@@ -1187,26 +1241,74 @@ function wizardShowPlan(plan){wizardPlan=plan?.ok?plan:null;$('wizardApply').dis
   t('wizardPlanUpstream',{base:plan.upstream.baseUrl,model:plan.upstream.name||'—',proto:plan.upstream.protocol}),
   t('wizardPlanRestore',{value:plan.restore.value}),
   ...(plan.notes||[])].filter(Boolean).map(x=>`<div>${escHtml(x)}</div>`).join('')}
-async function openWizard(){await refresh();
- wizardDiscovery=await post('/__panel/api/wizard',{action:'discover'});
- const apps=wizardApps();const cands=S?.clientCandidates||[];
- $('wizardCandidate').innerHTML=cands.map(c=>`<option value="${c.id}">${c.name} · ${I18N[lang]['sw_'+c.category]||c.category}</option>`).join('');
- $('wizardRunning').innerHTML=apps.map(a=>`<option value="${escHtml(a.id)}">${escHtml(a.name)} · ${escHtml(t(a.running?'wizardRunningTag':'wizardInstalledTag'))}${a.windowTitle?' · '+escHtml(a.windowTitle):''}</option>`).join('');
- if(wizardDiscovery?.autoSelectId)$('wizardRunning').value=wizardDiscovery.autoSelectId;
- const auto=apps.find(a=>a.id===wizardDiscovery?.autoSelectId);
- $('wizardAuto').textContent=auto&&auto.running?t('wizardAutoRunning',{name:auto.name}):t('wizardNoneRunning');
- $('wizardRunning').onchange=wizardFillProfiles;
- $('wizardProfile').onchange=()=>{wizardPlan=null;$('wizardApply').disabled=true;$('wizardPreview').textContent=''};
- wizardFillProfiles();
- const conns=wizardDiscovery?.connections||S?.connections||[];
- $('wizardConnections').innerHTML=conns.map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.appName||c.appId)} · ${escHtml(c.model||'')} · ${escHtml(c.originalBaseUrl||'')}</option>`).join('');
- $('wizardUpstreamModel').innerHTML=(S?.models||[]).map(m=>`<option value="${escHtml(m.name)}">${escHtml(m.name)} · ${escHtml(m.baseUrl||'')}</option>`).join('');
- for(const opt of $('wizardProtocol').options)opt.disabled=S?.features?.[opt.value]===false;
- if($('wizardProtocol').selectedOptions[0]?.disabled)$('wizardProtocol').value='chat';
- guideAddress();if(!wizardPick?.model)$('wizardModels').textContent=S?.models.filter(m=>m.enabled).map(m=>m.name).join(', ')||t('wizardNoModel');
- $('wizardTest').disabled=!S?.features.localCheck;$('wizardResult').textContent=$('wizardTest').disabled?t('mockOff'):'';
- $('wizardBody').textContent=apps.length?t('wizardDetected',{names:apps.map(a=>a.name).join(', ')}):t('wizardNone');
- $('wizardDlg').showModal()}
+let wizardPollTimer=null,wizardManualPickAt=0,wizardScanning=false;
+function wizardSelectAppConv(appId,conversationId,manual){
+ if(manual)wizardManualPickAt=Date.now();
+ const sel=$('wizardRunning');
+ if(appId&&[...sel.options].some(o=>o.value===appId)&&sel.value!==appId){sel.value=appId;wizardFillProfiles(conversationId)}
+ else if(conversationId)$('wizardConversation').value=conversationId;
+ renderWizardActive();}
+function renderWizardActive(){
+ const list=wizardDiscovery?.activeConversations||[];
+ const curApp=$('wizardRunning').value,curConv=$('wizardConversation').value;
+ $('wizardActiveList').innerHTML=list.length?list.map((c,i)=>`<div class="active-conv ${c.appId===curApp&&c.conversationId===curConv?'sel':''}" data-active="${i}" role="button" tabindex="0">
+  <div class="t"><span class="state-dot state-${escHtml(c.state)}"></span>${escHtml(c.title)}</div>
+  <div class="m">${escHtml(c.appName||'')} · ${escHtml(t('wizardState'+c.state[0].toUpperCase()+c.state.slice(1)))}${c.updatedMs?' · '+escHtml(new Date(c.updatedMs).toLocaleTimeString(lang==='zh'?'zh-CN':'en-US')):''}${c.appId===curApp&&c.conversationId===curConv?' · '+escHtml(t('wizardSelected')):''}</div>
+  ${c.appId?`<button type="button" data-connect-active="${i}">${escHtml(t('wizardConnectThis'))}</button>`:''}</div>`).join('')
+  :`<div class="muted">${escHtml(t('wizardNoActive'))}</div>`;
+ $('wizardActiveList').querySelectorAll('[data-active]').forEach(el=>{
+  const pick=()=>{const c=list[+el.dataset.active];if(c?.appId)wizardSelectAppConv(c.appId,c.conversationId,true)};
+  el.onclick=e=>{if(!e.target.closest('[data-connect-active]'))pick()};
+  el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}}});
+ $('wizardActiveList').querySelectorAll('[data-connect-active]').forEach(el=>el.onclick=async()=>{
+  const c=list[+el.dataset.connectActive];if(!c?.appId)return;
+  wizardSelectAppConv(c.appId,c.conversationId,true);
+  const r=await post('/__panel/api/wizard',{action:'preview',appId:c.appId,
+   profileId:$('wizardProfile').value||undefined,conversationId:c.conversationId});
+  wizardShowPlan(r.plan||{ok:false,error:r.error});
+  $('wizardPreview').scrollIntoView({behavior:'smooth',block:'center'})});}
+async function scanWizard(){
+ if(wizardScanning)return;wizardScanning=true;
+ try{
+  if(!S)await refresh();
+  const prevApp=$('wizardRunning').value,prevConv=$('wizardConversation').value;
+  wizardDiscovery=await post('/__panel/api/wizard',{action:'discover'});
+  const apps=wizardApps();const cands=S?.clientCandidates||[];
+  if(!$('wizardCandidate').options.length)
+   $('wizardCandidate').innerHTML=cands.map(c=>`<option value="${c.id}">${c.name} · ${I18N[lang]['sw_'+c.category]||c.category}</option>`).join('');
+  $('wizardRunning').innerHTML=apps.map(a=>`<option value="${escHtml(a.id)}">${escHtml(a.name)} · ${escHtml(t(a.running?'wizardRunningTag':'wizardInstalledTag'))}${a.windowTitle?' · '+escHtml(a.windowTitle):''}</option>`).join('');
+  const autoConv=wizardDiscovery?.autoSelectConversation;
+  const follow=$('wizardAutoFollow').checked&&Date.now()-wizardManualPickAt>30000;
+  if(follow&&autoConv?.appId)$('wizardRunning').value=autoConv.appId;
+  else if(prevApp&&apps.some(a=>a.id===prevApp))$('wizardRunning').value=prevApp;
+  else if(wizardDiscovery?.autoSelectId)$('wizardRunning').value=wizardDiscovery.autoSelectId;
+  const auto=apps.find(a=>a.id===$('wizardRunning').value);
+  $('wizardAuto').textContent=auto&&auto.running?t('wizardAutoRunning',{name:auto.name}):t('wizardNoneRunning');
+  $('wizardRunning').onchange=()=>{wizardManualPickAt=Date.now();wizardProfileSig='';wizardFillProfiles();renderWizardActive()};
+  $('wizardProfile').onchange=()=>{wizardPlan=null;$('wizardApply').disabled=true;$('wizardPreview').textContent=''};
+  $('wizardConversation').onchange=()=>{wizardManualPickAt=Date.now();renderWizardActive()};
+  wizardFillProfiles(follow&&autoConv?autoConv.conversationId:prevConv);
+  if(follow&&autoConv?.conversationId)$('wizardConversation').value=autoConv.conversationId;
+  renderWizardActive();
+  const running=(wizardDiscovery?.runningConversations||[]).length;
+  $('wizardScanStatus').textContent=t('wizardScanLine',{time:new Date(wizardDiscovery?.scannedAt||Date.now()).toLocaleTimeString(lang==='zh'?'zh-CN':'en-US'),n:running});
+  const conns=wizardDiscovery?.connections||S?.connections||[];
+  $('wizardConnections').innerHTML=conns.map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.appName||c.appId)} · ${escHtml(c.model||'')} · ${escHtml(c.originalBaseUrl||'')}</option>`).join('');
+  $('wizardUpstreamModel').innerHTML=(S?.models||[]).map(m=>`<option value="${escHtml(m.name)}">${escHtml(m.name)} · ${escHtml(m.baseUrl||'')}</option>`).join('');
+  for(const opt of $('wizardProtocol').options)opt.disabled=S?.features?.[opt.value]===false;
+  if($('wizardProtocol').selectedOptions[0]?.disabled)$('wizardProtocol').value='chat';
+  guideAddress();if(!wizardPick?.model)$('wizardModels').textContent=S?.models.filter(m=>m.enabled).map(m=>m.name).join(', ')||t('wizardNoModel');
+  $('wizardTest').disabled=!S?.features.localCheck;
+  if($('wizardTest').disabled)$('wizardResult').textContent=t('mockOff');
+  $('wizardBody').textContent=apps.length?t('wizardDetected',{names:apps.map(a=>a.name).join(', ')}):t('wizardNone');
+  if(wizardDiscovery?.connected&&panelLocked)setPanelLocked(false,false);
+ }finally{wizardScanning=false}}
+function startWizardPolling(){
+ if(wizardPollTimer)return;
+ scanWizard();
+ wizardPollTimer=setInterval(()=>{if(section==='connect')scanWizard()},5000);}
+function stopWizardPolling(){if(wizardPollTimer){clearInterval(wizardPollTimer);wizardPollTimer=null}}
+async function openWizard(){setSection('connect');startWizardPolling();scanWizard()}
 $('wizardBtn').onclick=openWizard;
 const swb=$('settingsWizardBtn');if(swb)swb.onclick=openWizard;
 $('wizardPreviewBtn').onclick=async()=>{const r=await post('/__panel/api/wizard',{action:'preview',
@@ -1217,11 +1319,11 @@ $('wizardApply').onclick=async()=>{const r=await post('/__panel/api/wizard',{act
  appId:$('wizardRunning').value,profileId:$('wizardProfile').value||undefined,
  conversationId:$('wizardConversation').value||undefined,confirm:true});
  $('wizardPreview').textContent=r.ok?t('wizardApplied'):t('wizardFailed',{error:r.error||''});
- if(r.ok){await refresh();const d=await post('/__panel/api/wizard',{action:'discover'});wizardDiscovery=d;
-  $('wizardConnections').innerHTML=(d.connections||[]).map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.appName||c.appId)} · ${escHtml(c.model||'')} · ${escHtml(c.originalBaseUrl||'')}</option>`).join('')}};
+ if(r.ok){setPanelLocked(false,false);await refresh();await scanWizard();setSection('overview')}};
 $('wizardRestore').onclick=async()=>{const id=$('wizardConnections').value;if(!id)return;
  const r=await post('/__panel/api/wizard',{action:'restore',connectionId:id});
- $('wizardPreview').textContent=r.ok?t('wizardRestored'):t('wizardFailed',{error:r.error||''});if(r.ok)refresh()};
+ $('wizardPreview').textContent=r.ok?t('wizardRestored'):t('wizardFailed',{error:r.error||''});
+ if(r.ok){await refresh();await scanWizard()}};
 $('wizardCandidate').onchange=()=>{const c=(S?.clientCandidates||[]).find(x=>x.id===$('wizardCandidate').value);
  if(c){wizardPick={protocol:c.protocol};$('wizardProtocol').value=c.protocol;guideAddress()}};
 $('wizardManualPreview').onclick=async()=>{const r=await post('/__panel/api/wizard',{action:'preview-manual',
@@ -1232,7 +1334,8 @@ $('wizardManualPreview').onclick=async()=>{const r=await post('/__panel/api/wiza
 $('wizardManualApply').onclick=async()=>{const r=await post('/__panel/api/wizard',{action:'apply-manual',
  appId:$('wizardCandidate').value,baseUrl:$('wizardManualBase').value.trim(),
  model:$('wizardManualModel').value.trim(),protocol:$('wizardProtocol').value,confirm:true});
- $('wizardPreview').textContent=r.ok?t('wizardApplied'):t('wizardFailed',{error:r.error||''});if(r.ok)refresh()};
+ $('wizardPreview').textContent=r.ok?t('wizardApplied'):t('wizardFailed',{error:r.error||''});
+ if(r.ok){setPanelLocked(false,false);await refresh();await scanWizard();setSection('overview')}};
 $('wizardUpstreamSave').onclick=async()=>{const name=$('wizardUpstreamModel').value;if(!name)return;
  const r=await post('/__panel/api/wizard',{action:'upstream',model:name,
   baseUrl:$('wizardUpstreamBase').value.trim(),upstreamModel:$('wizardUpstreamName').value.trim()||name,
@@ -1299,7 +1402,7 @@ const cmds=()=>[[t('cmdDiagnose'),()=>$('diagnose').click()],[t('cmdWizard'),()=
  [t('cmdPresetBalanced'),()=>post('/__panel/api/preset',{name:'balanced'}).then(refresh)],
  [t('cmdPresetSpeed'),()=>post('/__panel/api/preset',{name:'speed'}).then(refresh)],
  [t('cmdViewMonitor'),()=>setView('monitor')],[t('cmdViewRing'),()=>setView('ring')],
- [t('secBilling'),()=>setSection('billing')],[t('secInsights'),()=>setSection('insights')],[t('secAudit'),()=>setSection('audit')],[t('secOptimize'),()=>setSection('optimize')],[t('secSettings'),()=>setSection('settings')],[t('cmdTheme'),()=>setTheme(theme==='dark'?'light':'dark')],
+ [t('secConnect'),()=>openWizard()],[t('secBilling'),()=>setSection('billing')],[t('secInsights'),()=>setSection('insights')],[t('secAudit'),()=>setSection('audit')],[t('secOptimize'),()=>setSection('optimize')],[t('secSettings'),()=>setSection('settings')],[t('cmdTheme'),()=>setTheme(theme==='dark'?'light':'dark')],
  [t('cmdExportConfig'),()=>$('exportCfg').click()],[t('cmdExportRequests'),()=>$('exportReqs').click()],
  [t('cmdPurge'),()=>$('purge').click()],[t('cmdRefresh'),refresh]];
 function renderPalette(q=''){const CMDS=cmds();$('paletteList').innerHTML=CMDS.filter(([n])=>n.toLowerCase().includes(q.toLowerCase()))
@@ -1312,5 +1415,8 @@ document.addEventListener('keydown',e=>{
  if(e.key>='1'&&e.key<='3'&&document.activeElement.tagName!=='INPUT')post('/__panel/api/preset',{name:['saver','balanced','speed'][+e.key-1]}).then(refresh);});
 $('paletteInput').oninput=e=>renderPalette(e.target.value);
 $('palette').onclick=e=>{if(e.target.id==='palette')$('palette').style.display='none'};
-applyStatic();setSection(section,false);setView(view,false);refresh();setInterval(refresh,2000);
+$('wizardRescan').onclick=()=>{wizardManualPickAt=0;scanWizard()};
+$('wizardAutoFollow').onchange=()=>{if($('wizardAutoFollow').checked){wizardManualPickAt=0;scanWizard()}};
+$('wizardDoneBtn').onclick=()=>{if(!panelLocked)setSection('overview')};
+applyStatic();setSection('connect',false);refresh().then(()=>{if(!panelLocked){setSection(section==='connect'?'overview':section,false);setView(view,false)}});setInterval(refresh,2000);
 </script></body></html>

@@ -1,5 +1,17 @@
 # Changelog / 更新日志
 
+## v0.8.1 — 2026-12-30
+
+- 接入界面在最开始：面板打开先进入「接入」页；未接入任何软件（config 无 connections 记录）时监控墙/费用对账/数据洞察/审计/优化/设置全部锁定，不能看图和数据，并显示需先接入；接入成功自动解锁并进入监控墙；已接入过的直接进监控墙；还原到零个接入会重新锁定
+- 接入自动化：打开接入页自动扫描正在运行的软件与对话，每 5 秒轮询刷新；自动检查哪个对话在跑（索引状态/窗口标题/最近更新/网关实时请求）并自动跟随选中（可关，手动点选后 30 秒内不抢）；多个对话在跑时全部列出，都能看到，可逐个点选切换或点「接入这个」预览接入
+- 桌面图标：新增多尺寸 `icon.ico`（16–256，黑底网关图形+Apple 色节点，与 `Agent Gateway.cmd` 同目录，`scripts/make-icon.py` 可复现生成）；`create-shortcut.ps1` 设置 IconLocation 并先删旧快捷方式刷新图标缓存；已有快捷方式重跑一次 `Create Desktop Shortcut.cmd` 即有图标
+- 258 项自动化测试通过（新增 11 项，进程/配置样本全 mock 虚构）
+
+- Connect first: the panel opens on the Connect tab; with no connection record in config, Monitor/Billing/Insights/Audit/Optimize/Settings stay locked (no charts or data) with a connect-first notice; a successful connect unlocks and lands on the monitor wall; already-connected installs go straight there; restoring the last connection re-locks
+- Automated connect: opening Connect auto-scans running software and conversations and re-scans every 5 seconds; it checks which conversation is running (index status / window title / recent update / live gateway requests) and auto-follows it (toggleable; a manual pick is not overridden for 30s); multiple running conversations are all listed, each selectable or connectable via "Connect this"
+- Desktop icon: new multi-size `icon.ico` (16–256, black gateway glyph with Apple-colour nodes, next to `Agent Gateway.cmd`, reproducible via `scripts/make-icon.py`); `create-shortcut.ps1` sets IconLocation and removes the old shortcut first to refresh the icon cache; re-run `Create Desktop Shortcut.cmd` once to give an existing shortcut the icon
+- 258 automated tests passed (11 new, all process/config fixtures mock)
+
 ## v0.8.0 — 2026-12-30
 
 - 接入向导重做：自动识别本机正在运行的软件（Windows Get-Process/tasklist、POSIX ps；DSH/Codex/Orca/Claude Code/Gemini CLI/Chatbox/Cherry Studio/Cursor/Continue/Obsidian），自动选中，不再靠“先发一条请求被识别”

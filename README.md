@@ -43,7 +43,7 @@ All three protocol entrances are implemented; when the upstream protocol differs
 
 Boundary: subscription logins that forbid changing base_url (e.g. ChatGPT subscription) cannot be intercepted; this project does not pretend otherwise.
 
-## Features (v0.8.0)
+## Features (v0.8.1)
 
 - **Failover**: user-ordered queue (panel drag-and-drop), 429/5xx/network/TTFT-timeout triggers, circuit breaker with cooldown, sticky routing per conversation; manual mode (default) asks in the panel and warns about cache loss, per-trigger auto/manual overrides
 - **Concurrency**: global/per-model/per-conversation limits, queueing with priority (main > subagent > background), cancellable queue
@@ -61,6 +61,7 @@ Boundary: subscription logins that forbid changing base_url (e.g. ChatGPT subscr
 - **Panel access (v0.6.1)**: full tokenized panel URL in `panel-url.txt` next to the config; no-token visit shows a bilingual help page; optional fixed `panelToken` in config
 - **Feature guide (v0.7.1)**: bilingual help for all 28 switches (? button, hover, searchable list in Settings)
 - **Running-app detection & provider-preserving connect (v0.8.0)**: the wizard detects software that is actually running (Windows `Get-Process`/`tasklist`, POSIX `ps`) — DSH, Codex, Orca, Claude Code, Gemini CLI, Chatbox, Cherry Studio, Cursor, Continue, Obsidian — auto-selects it, reads its existing provider config from known locations only (Codex `config.toml`, DSH profile JSON, Claude `settings.json` env, Continue YAML, …; secret values are never read or shown) and lists existing conversation titles from index metadata where available (bodies never read). Connecting keeps your third-party provider: the gateway upstream is set to the app's current provider/model/protocol and only the app's baseURL field is pointed at the gateway, after a preview showing the exact file/field and from→to values; one-click restore puts the original URL back. Switching third-party provider later is done in the panel upstream editor — the app is not touched again. If nothing is detected, the wizard says why and offers manual software pick + current provider URL/model. Subscription-login apps that cannot change their API address cannot connect; Gemini/Ollama entrances do not pass client keys through, so configure a gateway credential reference if that upstream needs a key
+- **Connect-first panel, auto-follow & desktop icon (v0.8.1)**: the panel opens on the Connect tab; until a software connection exists, Monitor/Billing/Insights/Audit/Optimize/Settings are locked (no charts/data) and unlock automatically after connecting (already-connected installs go straight to the monitor wall). Connect auto-scans running software/conversations every 5 seconds, checks which conversation is running (index status, window title, recent update, live gateway requests) and auto-follows it; multiple running conversations are all listed and individually selectable/connectable. The desktop shortcut now has a proper multi-size `icon.ico` (next to `Agent Gateway.cmd`; re-run `Create Desktop Shortcut.cmd` once if your shortcut predates it)
 - **App-style launch & sectioned panel (v0.7.0)**: double-click `Agent Gateway.cmd` to start the gateway if needed and open the panel in a standalone Edge app window (no address bar); `Create Desktop Shortcut.cmd` adds a desktop shortcut; closing the window keeps the gateway running; no tray icon (zero-dependency limit, see docs/launcher.md); `panel-url.txt` remains as fallback. Panel is sectioned into tabs (Overview / Billing / Insights / Audit / Optimize / Settings), overview fits one screen, last section remembered
 - **Every feature switchable**, panel and config file in sync
 
@@ -71,7 +72,7 @@ Idle RSS measured ~65MB, heap ~8.6MB. The <50MB target is not met: an empty Node
 ## Tests
 
 ```bash
-npm test   # 247 tests, mock upstreams, zero real quota
+npm test   # 258 tests, mock upstreams, zero real quota
 ```
 
 Covers pass-through fidelity, three-protocol conversion (tools + streaming), failover/circuit/manual confirm, concurrency queue, output cap continuation, budget, compression/trim/dynamic-postpone, cache-drop attribution, presets/diagnostics/wizard, config import/export, privacy tiers/purge/credentials, multi-conversation/status-line MCP, redaction, billing reconciliation (ratio pricing, deviation, suggestions, quota/forecast, RPM). See TEST-REPORT.md.

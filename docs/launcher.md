@@ -13,7 +13,10 @@ already-running gateway is reused, never started twice.
 For a desktop icon, double-click **`Create Desktop Shortcut.cmd`** once
 (it runs `create-shortcut.ps1`, which creates `Agent Gateway.lnk` on the
 Desktop pointing at `Agent Gateway.cmd` with the gateway folder as the
-working directory).
+working directory, using the bundled multi-size **`icon.ico`** next to
+`Agent Gateway.cmd` as the shortcut icon). If your shortcut was created
+before v0.8.1 and has no icon, run it once more — the script removes the
+old shortcut first so Windows refreshes the cached icon.
 
 Command line equivalent:
 
@@ -42,7 +45,9 @@ Edge 时回退默认浏览器。控制台最小化运行、启动器自行退出
 
 想要桌面图标，先双击一次 **`Create Desktop Shortcut.cmd`**
 （运行 `create-shortcut.ps1`，在桌面创建指向 `Agent Gateway.cmd`、
-工作目录为网关目录的 `Agent Gateway.lnk`）。
+工作目录为网关目录的 `Agent Gateway.lnk`，图标用同目录的多尺寸
+**`icon.ico`**）。v0.8.1 之前建的快捷方式没图标的，再双击一次即可，
+脚本会先删旧快捷方式刷新 Windows 图标缓存。
 
 停止网关：在任务管理器结束对应的 `node` 进程；面板窗口只是窗口，
 目前没有停止按钮。
