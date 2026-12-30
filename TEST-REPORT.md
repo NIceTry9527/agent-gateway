@@ -1,10 +1,10 @@
-# agent-gateway v0.8.3 测试报告
+# agent-gateway v0.8.4 测试报告
 
 日期：2026-12-30。环境：Linux，Node（零运行时依赖）。全部 mock 上游，零真实额度，未调用其他模型。
 
 ## 结果
 
-`npm test`：**275 项全部通过，0 失败**（v0.8.3 新增接入页按软件分组 7 项；v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
+`npm test`：**284 项全部通过，0 失败**（v0.8.4 新增接入页折叠/DSH 捕捉/unknown 归类 9 项；v0.8.3 新增接入页按软件分组 7 项；v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
 
 覆盖：
 - 透明透传：SSE 原样、请求体未改、UA 未改、无追踪头
@@ -60,3 +60,5 @@
 
 - 删除预设+透明化（v0.8.2，tests/transparency.test.mjs 12 项）：cleanProxyHeaders 剥除 forwarded/via/x-forwarded-*/x-real-ip/x-gateway* 并保留 UA/自定义头/原密钥；集成断言上游收到原 UA/自定义头/原 Authorization 且无转发/网关头；变换关闭时请求体字节级一致（空格/顺序/未知字段）；响应保留上游自定义头、剥除 via/x-forwarded-for；流式首块在上游结束前到达；上游错误状态/正文/request-id 原样；本地错误 OpenAI 式与 Anthropic 式且不含 gateway 字样；面板无预设按钮、stats 无 preset、preset 接口 404、透明定位说明存在。全部 mock。
 - 接入页按软件分组（v0.8.3，tests/panel-groups.test.mjs 7 项）：app-group 组容器/组头/组体网格样式与折叠隐藏；组头软件名+正在跑数量+总数+接入状态+运行标签；aria-expanded 折叠、wizardGroupCollapsed 跨轮询保留、自动跟随展开目标组；自动跟随/多对话/data-active 与 data-connect-active 原索引/接入按钮保留；双语分组文案齐全；行为测试从 panel.html 抽出 groupWizardActive 实跑（DSH/Codex/Orca 归组、正在跑多的组排前、接入状态、原索引保留、无 appId 网关实时对话单独成组）。面板 JS 语法校验通过；真机面板点选待上机确认。
+
+- 接入页折叠与 DSH 捕捉（v0.8.4，tests/connect-fold-dsh.test.mjs 9 项）：下半部分 5 个 details 折叠区默认无 open、标题双语、首屏只留自动识别/分组/预览确认而手动/复制/换供应商/说明/已接入均在折叠内；Windows 进程命令行样本（node dsh-app、Electron .dsh-beta、Edge --app 标题 DeepSeek Harness）认出 DSH 且命令行不出现在结果、Orca 标题含 DSH 不误报；刚打开 DSH 进程标题缺失时新鲜 profiles/app 索引+通用宿主推断正在运行、DSH 分组出现并自动选中，进程直认不标推断；classifyLiveApp 按 agent/client/唯一模型归类、归不了标 gateway-live、面板双语标签、agentOf 认 DSH/Chatbox 提示；网关 API 实时 unknown 对话按模型归到 DSH 且无 unknown 组、自动选中跟随；版本 0.8.4。全部 mock（虚构进程+临时 home），Windows 真机 DSH 窗口/索引实际结构待上机确认。

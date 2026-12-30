@@ -142,7 +142,7 @@ await acheck('audit 集成: 手动开启后密钥发出前自动脱敏, 上游�
   assert.equal(r.status, 200);
   assert.ok(!seen[0].includes(secret) && !seen[0].includes('13812345678'), seen[0]);
   const s = gw.stats();
-  assert.equal(s.version, '0.8.3');
+  assert.equal(s.version, '0.8.4');
   assert.ok(s.audit.total >= 2 && s.audit.counts.find(c=>c.category==='secret').count >= 1 && s.audit.counts.find(c=>c.category==='pii').count >= 1);
   assert.ok(s.insights.cache && s.insights.latency && s.insights.errors && s.insights.models.length);
   assert.ok(s.requests[0].waterfall && s.requests[0].auditHits >= 2);

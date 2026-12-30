@@ -19,7 +19,7 @@ import { convertRequest, normalizeResponse, renderResponse, StreamTranslator } f
 import { entrance, modelList, clientRequest, clientReply, clientError, writeClient } from './entrances.mjs';
 import { softwareOf, softwareStats, clientNameOf, activeClients, CLIENT_CANDIDATES } from './clients.mjs';
 import { localCheck } from './local-check.mjs';
-import { discoverApps, findProfile, buildConnectPlan, buildManualPlan, applyConnectPlan, restoreConnection, upsertUpstreamModel, appById, isGatewayUrl } from './discover.mjs';
+import { discoverApps, findProfile, buildConnectPlan, buildManualPlan, applyConnectPlan, restoreConnection, upsertUpstreamModel, appById, isGatewayUrl, classifyLiveApp } from './discover.mjs';
 import { applyLimits, sortTools, dynamicContent, postponeDynamic,
   trimToolResults, compress, cacheDropReason, budgetDecision, estimateTokens, contextComposition } from './policy.mjs';
 import { priceDetail, deviation, deviationSummary, suggestions, quotaView, forecast, rpmStats } from './billing.mjs';
@@ -214,14 +214,20 @@ export function conversationId(req, body) {
     crypto.createHash('sha256').update(JSON.stringify(body?.messages?.[0] || (typeof body?.input === 'string' ? body.input : body?.input?.[0]) || '')).digest('hex').slice(0, 12);
 }
 export function agentOf(req) {
-  const ua = String(req.headers['user-agent'] || '').toLowerCase();
+  const hint = [req.headers['x-agent'], req.headers['x-client-name'], req.headers['x-app-name'],
+    req.headers['x-title'], req.headers['user-agent']].filter(Boolean).join(' ').toLowerCase();
   if (detectOrcaSession(req)) return 'orca';
-  if (ua.includes('codex')) return 'codex';
-  if (ua.includes('claude')) return 'claude-code';
-  if (ua.includes('gemini')) return 'gemini-cli';
-  if (ua.includes('cursor')) return 'cursor';
-  if (ua.includes('opencode')) return 'opencode';
-  if (ua.includes('dsh') || ua.includes('deepseek')) return 'dsh';
+  if (/deepseek[-_ ]?harness|\.dsh-beta|\bdsh\b/.test(hint)) return 'dsh';
+  if (hint.includes('codex')) return 'codex';
+  if (hint.includes('claude')) return 'claude-code';
+  if (hint.includes('gemini')) return 'gemini-cli';
+  if (hint.includes('cursor')) return 'cursor';
+  if (hint.includes('chatbox')) return 'chatbox';
+  if (/cherry[-_ ]?studio/.test(hint)) return 'cherry-studio';
+  if (hint.includes('obsidian')) return 'obsidian';
+  if (/\bcontinue\b|cline/.test(hint)) return 'continue';
+  if (hint.includes('opencode')) return 'opencode';
+  if (hint.includes('orca')) return 'orca';
   return req.headers['x-agent'] || 'unknown';
 }
 export function extractUsage(obj) {
@@ -427,6 +433,8 @@ export function createGateway(cfg, deps = {}) {
     const orcaSession = detectOrcaSession(req, body);
     const software = cfg.features.softwareStats ? softwareOf(req.headers, !!orcaSession) : null;
     const clientName = software ? clientNameOf(req.headers) : null;
+    if (software) conv.software = software;
+    if (clientName) conv.client = clientName;
     if (orcaSession) conv.orca = orcaSession;
     const idleMs = conv.lastAt ? Date.now() - conv.lastAt : 0;
     let prefixChanged = false;
@@ -793,7 +801,7 @@ export function createGateway(cfg, deps = {}) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.8.3', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.8.4', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
       connections: cfg.connections || [],
@@ -1057,17 +1065,29 @@ export function createGateway(cfg, deps = {}) {
               // request in flight or one in the last 5 minutes counts as
               // running, merged ahead of index-only signals.
               const now = Date.now();
+              const detectedApps = [...(d.running || []), ...(d.installed || [])];
               const live = [...state.conversations.values()]
                 .filter(c => !c.archived && c.lastAt && now - c.lastAt <= 30 * 60000)
-                .map(c => ({ appId: null, appName: c.agent || 'gateway', conversationId: c.id,
+                .map(c => { const cls = classifyLiveApp(c, detectedApps);
+                  return { appId: cls.appId, appName: cls.appName, conversationId: c.id,
                   title: c.id, updatedAt: c.lastAt, updatedMs: c.lastAt, ageMs: now - c.lastAt,
                   state: state.running > 0 || now - c.lastAt <= 5 * 60000 ? 'running' : 'recent',
                   running: state.running > 0 || now - c.lastAt <= 5 * 60000,
-                  reason: 'gateway-live', source: 'gateway', model: c.model || null, requests: c.requests }))
+                  reason: 'gateway-live', source: 'gateway', model: c.model || null, requests: c.requests }; })
                 .sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0));
-              const activeConversations = [...live.filter(c => c.running),
+              const merged = [...live.filter(c => c.running),
                 ...(d.activeConversations || []), ...live.filter(c => !c.running)];
+              const seenConv = new Set();
+              const activeConversations = merged.filter(c => {
+                const k = (c.appId || c.appName) + '|' + String(c.title || c.conversationId).toLowerCase();
+                return seenConv.has(k) ? false : seenConv.add(k); });
+              const autoLive = activeConversations.find(c => c.running && c.appId)
+                || activeConversations.find(c => c.state === 'recent' && c.appId) || null;
               return sendJson(res, 200, { ok: true, ...d, activeConversations,
+                autoSelectConversation: autoLive
+                  ? { appId: autoLive.appId, conversationId: autoLive.conversationId, title: autoLive.title, state: autoLive.state }
+                  : d.autoSelectConversation,
+                autoSelectId: autoLive?.appId || d.autoSelectId,
                 runningConversations: activeConversations.filter(c => c.running),
                 liveConversations: live,
                 connections: cfg.connections || [],

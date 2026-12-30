@@ -38,9 +38,16 @@ export function gatewayBaseUrl(port, protocol) {
 // never accepts a client-supplied file path.
 export const KNOWN_APPS = [
   { id: 'dsh', name: 'DeepSeek Harness (DSH)', category: 'agent', protocol: 'chat',
-    process: /deepseek[-_ ]?harness|\bdsh\b|dsh-(app|server)/i,
+    // DSH usually runs inside a generic host (node dsh-app.mjs / dsh-server,
+    // an Electron shell, or an Edge --app window), so match the host command
+    // line (.dsh-beta profile, DSH_HOME, dsh-app/server) and the window
+    // title ("<conversation> — DeepSeek Harness"), not just the exe name.
+    process: /deepseek[-_ ]?harness|\.dsh-beta\b|\.dsh\b|\bdsh\b|dsh-(app|server)|DSH_HOME/i,
     config: h => [path.join(h, '.dsh-beta'), path.join(h, '.dsh')],
-    index: h => [path.join(h, '.dsh-beta', 'session-index.jsonl'), path.join(h, '.dsh', 'session-index.jsonl')] },
+    index: h => [path.join(h, '.dsh-beta', 'session-index.jsonl'), path.join(h, '.dsh', 'session-index.jsonl'),
+      path.join(h, '.dsh-beta', 'profiles', 'app', 'session-index.jsonl'),
+      path.join(h, '.dsh-beta', 'profiles', 'acp', 'session-index.jsonl'),
+      path.join(h, '.dsh', 'profiles', 'app', 'session-index.jsonl')] },
   { id: 'codex', name: 'Codex', category: 'agent', protocol: 'responses',
     process: /\bcodex\b/i,
     config: h => [path.join(h, '.codex', 'config.toml')],
@@ -88,9 +95,13 @@ export function parseWindowsProcesses(text) {
   if (!t) return [];
   try {
     const j = JSON.parse(t);
+    // CommandLine/ExecutablePath are matched in memory only (generic-host
+    // apps like DSH are invisible by exe name alone); they are never
+    // returned by matchRunningApps/discoverApps or stored anywhere.
     return (Array.isArray(j) ? j : [j]).map(p => ({
       pid: +p.Id || +p.pid || null, name: clean(p.ProcessName || p.name, 80),
-      title: clean(p.MainWindowTitle || p.title, 120), args: '' })).filter(p => p.name);
+      title: clean(p.MainWindowTitle || p.title, 120),
+      args: String(p.CommandLine || p.args || '') + ' ' + String(p.ExecutablePath || '') })).filter(p => p.name);
   } catch { /* fall through to tasklist CSV */ }
   const out = [];
   for (const line of t.split(/\r?\n/)) {
@@ -118,6 +129,15 @@ const run = (execFileImpl, file, args) => new Promise(resolve => {
 export async function listProcesses({ platform = process.platform, execFileImpl = execFile, processList = null } = {}) {
   if (Array.isArray(processList)) return processList;
   if (platform === 'win32') {
+    // Merge Get-Process (window titles) with Win32_Process (command line /
+    // executable path) so generic-host apps (node/Electron/Edge --app,
+    // e.g. a just-opened DSH window) are recognised within one poll.
+    const merged = await run(execFileImpl, 'powershell.exe', ['-NoProfile', '-Command',
+      '$m=@{}; Get-Process | ForEach-Object { $m[[int]$_.Id]=[pscustomobject]@{Id=$_.Id;ProcessName=$_.ProcessName;MainWindowTitle=$_.MainWindowTitle;CommandLine="";ExecutablePath=""} }; ' +
+      'Get-CimInstance Win32_Process | ForEach-Object { $k=[int]$_.ProcessId; if($m.ContainsKey($k)){ $m[$k].CommandLine=$_.CommandLine; $m[$k].ExecutablePath=$_.ExecutablePath } }; ' +
+      '$m.Values | ConvertTo-Json -Compress']);
+    const parsedMerged = parseWindowsProcesses(merged);
+    if (parsedMerged.length) return parsedMerged;
     const ps = await run(execFileImpl, 'powershell.exe', ['-NoProfile', '-Command',
       'Get-Process | Select-Object Id,ProcessName,MainWindowTitle | ConvertTo-Json -Compress']);
     const parsed = parseWindowsProcesses(ps);
@@ -126,19 +146,27 @@ export async function listProcesses({ platform = process.platform, execFileImpl 
   }
   return parsePosixProcesses(await run(execFileImpl, 'ps', ['-eo', 'pid=,comm=,args=']));
 }
+export const GENERIC_HOST = /^(node|electron|msedge|chrome|chromium|brave|powershell|pwsh|cmd|windowsterminal|conhost|python\d*)$/i;
 export function matchRunningApps(processes) {
   const found = new Map();
   for (const p of processes || []) {
-    const hay = `${p.name || ''} ${p.title || ''} ${p.args || ''}`;
+    const nameArgs = `${p.name || ''} ${p.args || ''}`;
+    const title = p.title || '';
+    // A process whose own name is a known app (e.g. Orca showing a DSH
+    // conversation in its title) must not spawn that other app by title.
+    const ownApp = KNOWN_APPS.find(a => a.process.test(p.name || ''));
     for (const app of KNOWN_APPS) {
-      if (!app.process.test(hay)) continue;
-      // A bare "node" hosting many tools only counts when its command line
-      // or window title names the app (already in hay); the generic shell
-      // names themselves never match the patterns above.
+      const strong = app.process.test(nameArgs);
+      const byTitle = !strong && title && app.process.test(title)
+        && (!ownApp || ownApp.id === app.id);
+      if (!strong && !byTitle) continue;
       const g = found.get(app.id) ?? { id: app.id, name: app.name, category: app.category,
-        protocol: app.protocol, pids: [], windowTitle: '' };
+        protocol: app.protocol, pids: [], windowTitle: '', inferred: false };
       if (p.pid && !g.pids.includes(p.pid)) g.pids.push(p.pid);
-      if (!g.windowTitle && p.title) g.windowTitle = clean(p.title, 120);
+      // Prefer a title that names the app/conversation (DSH window title
+      // is "<conversation> — DeepSeek Harness") over a generic host title.
+      if (title && (!g.windowTitle || (app.process.test(title) && !app.process.test(g.windowTitle))))
+        g.windowTitle = clean(title, 120);
       found.set(app.id, g);
     }
   }
@@ -267,9 +295,11 @@ function collectConfigFiles(target, depth = 0, out = []) {
 }
 export function readAppProfiles(app, home) {
   const profiles = [], files = [];
+  let latestMtimeMs = null;
   for (const target of app.config(home)) {
     for (const file of collectConfigFiles(target)) {
-      let text; try { text = fs.readFileSync(file, 'utf8'); } catch { continue; }
+      let text; try { text = fs.readFileSync(file, 'utf8');
+        latestMtimeMs = Math.max(latestMtimeMs || 0, fs.statSync(file).mtimeMs); } catch { continue; }
       files.push(file);
       try {
         if (/\.json$/i.test(file)) profiles.push(...jsonProfiles(app, file, JSON.parse(text)));
@@ -279,7 +309,7 @@ export function readAppProfiles(app, home) {
     }
   }
   const seen = new Set();
-  return { configFiles: files,
+  return { configFiles: files, latestMtimeMs,
     profiles: profiles.filter(p => { const k = p.configFile + '|' + p.field; return seen.has(k) ? false : seen.add(k); }) };
 }
 // Existing conversation titles only (index metadata; bodies never read).
@@ -289,27 +319,61 @@ export function parseTimeMs(v) {
   const n = Date.parse(String(v));
   return isFinite(n) ? n : null;
 }
+const INDEX_FILE = /(session|conversation)[-_ ]?index\.jsonl$|^(sessions|conversations)\.json$/i;
+function collectIndexFiles(app, home) {
+  const files = new Set(app.index(home));
+  const walk = (dir, depth) => {
+    if (depth > 3 || files.size >= 40) return;
+    let names = []; try { names = fs.readdirSync(dir); } catch { return; }
+    for (const name of names) {
+      if (SECRET_FILE.test(name)) continue;
+      const full = path.join(dir, name);
+      let st; try { st = fs.statSync(full); } catch { continue; }
+      if (st.isDirectory()) { if (!/^(node_modules|cache|caches|logs?|tmp|temp)$/i.test(name)) walk(full, depth + 1); }
+      else if (INDEX_FILE.test(name) && st.size <= 4 * 1024 * 1024) files.add(full);
+    }
+  };
+  // DSH keeps data under .dsh-beta (profiles/app, profiles/acp, ...):
+  // scan the known config dirs so its index is found wherever it sits.
+  for (const target of app.config(home)) {
+    try { if (fs.statSync(target).isDirectory()) walk(target, 0); } catch { /* absent */ }
+  }
+  return [...files];
+}
+function indexEntries(text) {
+  const t = String(text || '').trim();
+  if (t.startsWith('[')) { try { const j = JSON.parse(t); return Array.isArray(j) ? j : []; } catch { return []; } }
+  const out = [];
+  for (const line of t.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try { out.push(JSON.parse(line)); } catch { /* skip malformed index lines */ }
+  }
+  return out;
+}
 export function readConversationTitles(app, home, limit = 50) {
   const out = [];
-  for (const file of app.index(home)) {
+  let latestIndexMtimeMs = null;
+  for (const file of collectIndexFiles(app, home)) {
     let text, mtimeMs = null;
     try { text = fs.readFileSync(file, 'utf8'); mtimeMs = fs.statSync(file).mtimeMs; } catch { continue; }
-    for (const line of text.split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      try {
-        const j = JSON.parse(line);
-        const title = clean(j.thread_name || j.title || j.name || '', 120);
-        if (!title) continue;
-        const updatedAt = j.updated_at || j.updatedAt || j.last_at || j.lastAt
-          || j.last_message_at || j.lastMessageAt || j.timestamp || null;
-        out.push({ id: clean(j.id || j.thread_id || j.session_id || title, 80), title,
-          updatedAt, updatedMs: parseTimeMs(updatedAt), indexMtimeMs: mtimeMs,
-          status: clean(j.status || j.state || (j.running ? 'running' : '') || (j.active ? 'active' : ''), 40) || null });
-      } catch { /* skip malformed index lines */ }
+    latestIndexMtimeMs = Math.max(latestIndexMtimeMs || 0, mtimeMs || 0);
+    for (const j of indexEntries(text)) {
+      if (!j || typeof j !== 'object') continue;
+      const title = clean(j.thread_name || j.title || j.name || '', 120);
+      if (!title) continue;
+      const updatedAt = j.updated_at || j.updatedAt || j.last_at || j.lastAt
+        || j.last_message_at || j.lastMessageAt || j.timestamp || null;
+      out.push({ id: clean(j.id || j.thread_id || j.session_id || title, 80), title,
+        updatedAt, updatedMs: parseTimeMs(updatedAt), indexMtimeMs: mtimeMs,
+        status: clean(j.status || j.state || (j.running ? 'running' : '') || (j.active ? 'active' : ''), 40) || null });
     }
   }
-  out.sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0));
-  return out.slice(0, limit);
+  const seen = new Set();
+  const deduped = out.filter(c => { const k = c.id + '|' + c.title; return seen.has(k) ? false : seen.add(k); });
+  deduped.sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0));
+  const result = deduped.slice(0, limit);
+  result.latestIndexMtimeMs = latestIndexMtimeMs;
+  return result;
 }
 // Which conversation is running right now? Signals, strongest first:
 // explicit status in the index, the app window title naming the
@@ -477,6 +541,22 @@ export function restoreConnection(cfg, connectionId) {
     value: record.originalBaseUrl, manual: record.kind !== 'auto' } };
 }
 
+// Classify a live gateway conversation to a known app so the panel never
+// shows a bare "unknown" pile: agent/client hints first, then a unique
+// profile-model match among detected apps, else a clearly-labelled
+// gateway-live group.
+export function classifyLiveApp(conv, apps = []) {
+  const hint = `${conv?.agent || ''} ${conv?.client || ''} ${conv?.software || ''}`;
+  const byHint = KNOWN_APPS.find(a => a.id === String(conv?.agent || '').toLowerCase()
+    || (hint.trim() && a.process.test(hint)));
+  if (byHint) return { appId: byHint.id, appName: byHint.name, via: 'hint' };
+  if (conv?.model) {
+    const matches = (apps || []).filter(a => (a.profiles || []).some(pr => pr.model === conv.model));
+    if (matches.length === 1) return { appId: matches[0].id, appName: matches[0].name, via: 'model' };
+  }
+  return { appId: null, appName: 'gateway-live', via: 'unclassified' };
+}
+
 // ---------- top-level discovery ----------
 export async function discoverApps({ home, platform = process.platform, execFileImpl, processList = null, now = Date.now() } = {}) {
   const h = home || process.env.HOME || process.env.USERPROFILE || '';
@@ -484,18 +564,41 @@ export async function discoverApps({ home, platform = process.platform, execFile
   const running = matchRunningApps(processes);
   const enrich = entry => {
     const app = appById(entry.id);
-    const { profiles, configFiles } = readAppProfiles(app, h);
+    const { profiles, configFiles, latestMtimeMs } = readAppProfiles(app, h);
+    const conversations = readConversationTitles(app, h);
+    const latestActivityMs = Math.max(latestMtimeMs || 0,
+      conversations.latestIndexMtimeMs || 0,
+      ...conversations.map(c => c.updatedMs || 0)) || null;
     return { ...entry, running: !!entry.pids, profiles,
-      conversations: readConversationTitles(app, h), configFiles };
+      conversations: [...conversations], configFiles, latestActivityMs,
+      latestIndexMtimeMs: conversations.latestIndexMtimeMs || null };
   };
   const runningApps = running.map(enrich);
   for (const app of runningApps)
     app.conversations = app.conversations.map(c => classifyConversationActivity(c,
       { now, windowTitle: app.windowTitle || '', appRunning: true }));
   const runningIds = new Set(runningApps.map(a => a.id));
-  const installedApps = KNOWN_APPS.filter(a => !runningIds.has(a.id))
-    .map(app => enrich({ id: app.id, name: app.name, category: app.category, protocol: app.protocol }))
-    .filter(a => a.configFiles.length || a.profiles.length);
+  let installedApps = KNOWN_APPS.filter(a => !runningIds.has(a.id))
+    .map(app => enrich({ id: app.id, name: app.name, category: app.category, protocol: app.protocol, pids: [], windowTitle: '' }))
+    .filter(a => a.configFiles.length || a.profiles.length || a.conversations.length);
+  // Just-opened generic-host apps (DSH in an Edge --app / Electron window
+  // whose title the OS did not enumerate) leave fresh traces: a
+  // conversation/index updated in the last 5 minutes, or fresh config
+  // activity while a generic host process is alive. Promote those to
+  // running (marked inferred) so they appear within one 5s poll.
+  const genericHost = (processes || []).some(p => GENERIC_HOST.test(p.name || ''));
+  const hostTitle = (processes || []).find(p => GENERIC_HOST.test(p.name || '') && p.title)?.title || '';
+  installedApps = installedApps.filter(app => {
+    const freshConv = app.conversations.some(c => c.updatedMs && now - c.updatedMs <= RUNNING_RECENT_MS);
+    const freshActivity = app.latestIndexMtimeMs && now - app.latestIndexMtimeMs <= RUNNING_RECENT_MS;
+    if (!freshConv && !(freshActivity && genericHost)) return true;
+    app.running = true; app.inferred = true;
+    if (!app.windowTitle && hostTitle && appById(app.id).process.test(hostTitle)) app.windowTitle = clean(hostTitle, 120);
+    app.conversations = app.conversations.map(c => classifyConversationActivity(c,
+      { now, windowTitle: app.windowTitle || '', appRunning: true }));
+    runningApps.push(app);
+    return false;
+  });
   const activeConversations = activeConversationsFromApps(runningApps, { now });
   const runningConversations = activeConversations.filter(c => c.running);
   const autoConv = runningConversations[0] || activeConversations.find(c => c.state === 'recent') || null;

@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## v0.8.4 — 2026-12-30
+
+- 接入页下半部分收起：已接入记录/还原、手动接入、复制接入配置、换第三方供应商、说明与本地自检改为默认折叠的分区（标题清晰，点开展开）；首屏只留自动识别、按软件分组的对话、供应商/对话选择与预览/确认接入
+- 刚打开的 DSH 自动捕捉：Windows 进程枚举合并命令行/可执行路径（Get-Process + Win32_Process），认出通用宿主里的 DSH（node dsh-app/dsh-server、Electron 的 .dsh-beta profile、Edge --app 窗口标题「… — DeepSeek Harness」）；命令行只在内存匹配，不返回不落盘。标题误报防护：Orca 等已知软件窗口标题含 DSH 对话不生成 DSH
+- DSH 对话索引扩到 .dsh-beta/profiles/app、profiles/acp 等已知目录并在配置目录内有界扫描 session/conversation 索引（只读标题元数据）；进程标题没枚举到时，新鲜索引（5 分钟内）+通用宿主进程推断正在运行（标注自动推断），5 秒轮询内出现 DSH 分组并自动选中正在跑的 DSH 对话
+- unknown 归类：网关实时对话按 agent/client 提示或唯一模型匹配归到对应软件，归不了的标「网关实时请求」成组，不再留 unknown 一坨；自动跟随优先选已归类的正在跑对话
+- 284 项自动化测试通过（新增 9 项）
+
+- Connect-page lower half folded: connected records/restore, manual connect, copy connection config, switch third-party provider, and notes/local check are now collapsed sections with clear titles (click to expand); the first screen keeps only auto-detection, conversations grouped by software, provider/conversation pickers and preview/confirm
+- Just-opened DSH auto-capture: Windows process enumeration now merges command line / executable path (Get-Process + Win32_Process), recognising DSH inside generic hosts (node dsh-app/dsh-server, Electron with a .dsh-beta profile, Edge --app window titled "… — DeepSeek Harness"); command lines are matched in memory only, never returned or stored. Title false-positive guard: a known app's window title mentioning a DSH conversation does not spawn DSH
+- DSH conversation index lookup covers .dsh-beta/profiles/app, profiles/acp and a bounded scan of known config dirs for session/conversation indexes (titles only); if the OS did not enumerate the window title, a fresh index (within 5 minutes) plus a generic host process infers "running" (labelled as inferred), so the DSH group appears within one 5-second poll and its running conversation is auto-selected
+- No more "unknown" pile: live gateway conversations are classified to their software by agent/client hints or a unique profile-model match; anything unclassifiable is grouped as "Gateway live requests"; auto-follow prefers a classified running conversation
+- 284 automated tests passed (9 new)
+
 ## v0.8.3 — 2026-12-30
 
 - 接入页按软件分类分组：正在跑/最近的对话不再一坨平铺，DSH、Codex、Orca 等各一组；每组标题显示软件名、正在跑数量、对话总数、接入状态（已接入/未接入）与运行标签，可折叠展开（折叠状态跨 5 秒轮询保留，自动跟随到某组时自动展开该组）

@@ -285,6 +285,12 @@ border:0;border-radius:0;background:var(--inset);padding:10px 14px;box-shadow:no
 .app-group.collapsed .app-group-body{display:none}
 .app-group .chip.conn{border-color:rgba(52,199,89,.6);color:var(--green)}
 .app-group .chip.notconn{color:var(--muted)}
+.wizard-fold{border:1px solid var(--border);border-radius:14px;background:var(--inset);margin-top:10px;padding:0 14px}
+.wizard-fold>summary{cursor:pointer;font-weight:750;padding:11px 2px;list-style:none}
+.wizard-fold>summary::-webkit-details-marker{display:none}
+.wizard-fold>summary::after{content:'▾';float:right;color:var(--muted);transition:transform .25s var(--spring)}
+.wizard-fold:not([open])>summary::after{transform:rotate(-90deg)}
+.wizard-fold[open]{padding-bottom:12px}
 .active-conv{border:1px solid var(--border);border-radius:14px;padding:11px 13px;cursor:pointer;background:var(--inset)}
 .active-conv:hover{border-color:var(--border-strong)}
 .active-conv.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -354,8 +360,10 @@ border:0;border-radius:0;background:var(--inset);padding:10px 14px;box-shadow:no
 <div class="toolbar"><label data-i18n="wizardConversation">现有对话（可选）</label><select id="wizardConversation" aria-label="conversation"></select></div>
 <div class="toolbar"><button id="wizardPreviewBtn" data-i18n="wizardPreview">预览将改什么</button><button id="wizardApply" class="primary" disabled data-i18n="wizardApply">确认接入（保留原第三方）</button></div>
 <div id="wizardPreview" class="mini" style="line-height:1.8;overflow-wrap:anywhere"></div>
+<details class="wizard-fold" id="wizardFoldRestore"><summary data-i18n="wizardFoldRestore">已接入记录 / 一键还原</summary>
 <div class="toolbar"><label data-i18n="wizardRestoreLabel">已接入记录</label><select id="wizardConnections" aria-label="connections"></select><button id="wizardRestore" data-i18n="wizardRestore">一键还原原地址</button></div>
-<hr>
+</details>
+<details class="wizard-fold" id="wizardFoldManual"><summary data-i18n="wizardFoldManual">手动接入（检测不到时）</summary>
 <div class="mini" data-i18n="wizardManualNote">检测不到时手动选软件，填它现在的供应商地址与模型；网关上游自动设好，你只需把软件 baseURL 改成网关地址。订阅登录、不能改接口地址的软件无法接入。</div>
 <div class="toolbar"><select id="wizardCandidate" aria-label="candidate"></select>
 <select id="wizardProtocol" aria-label="protocol"><option value="chat">OpenAI Chat / Responses</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="ollama">Ollama</option></select>
@@ -363,21 +371,27 @@ border:0;border-radius:0;background:var(--inset);padding:10px 14px;box-shadow:no
 <input id="wizardManualModel" data-i18n-ph="wizardManualModelPh" placeholder="模型名" size="16">
 <button id="wizardManualPreview" data-i18n="wizardPreview">预览将改什么</button>
 <button id="wizardManualApply" class="primary" disabled data-i18n="wizardManualApply">确认并设置网关上游</button></div>
+</details>
+<details class="wizard-fold" id="wizardFoldCopy"><summary data-i18n="wizardFoldCopy">复制接入配置</summary>
 <div class="toolbar"><span data-i18n="guide2">将客户端的 baseURL 改为下列地址</span><code id="wizardBase"></code><button id="wizardCopy" data-i18n="wizardCopy">复制接入配置</button><span id="wizardCopyOut" class="muted"></span></div>
 <div class="chart-note" id="wizardPaths"></div>
 <div class="mini"><span data-i18n="guide3">选择已启用的模型名，保存后运行本地自检。</span> <b id="wizardModels"></b></div>
-<hr>
+</details>
+<details class="wizard-fold" id="wizardFoldUpstream"><summary data-i18n="wizardFoldUpstream">换第三方供应商</summary>
 <div class="mini" data-i18n="wizardUpstreamNote">换第三方供应商：在这里改网关上游即可，软件不用再动。</div>
 <div class="toolbar"><select id="wizardUpstreamModel" aria-label="upstream model"></select>
 <input id="wizardUpstreamBase" data-i18n-ph="wizardManualBasePh" placeholder="新供应商 base URL" size="28">
 <input id="wizardUpstreamName" data-i18n-ph="wizardManualModelPh" placeholder="上游模型名" size="16">
 <button id="wizardUpstreamSave" data-i18n="wizardUpstreamSave">保存上游</button><span id="wizardUpstreamOut" class="muted"></span></div>
+</details>
+<details class="wizard-fold" id="wizardFoldNotes"><summary data-i18n="wizardFoldNotes">说明与本地自检</summary>
 <div class="mini muted" data-i18n="guideExamples"></div>
 <div class="chart-note" data-i18n="guideLimits"></div>
 <div class="chart-note" data-i18n="transparencyNote"></div>
 <p id="wizardBody" class="muted" data-i18n="probing">探测中…</p>
 <div class="toolbar"><button id="wizardTest" class="primary" data-i18n="wizardTest">本地自检</button><span class="muted" data-i18n="mockNote"></span></div>
 <div id="wizardResult" role="status" aria-live="polite"></div>
+</details>
 <footer class="toolbar">
 <button id="wizardDoneBtn" data-i18n="wizardDone">完成，进入监控墙</button></footer></div>
 </section>
@@ -637,7 +651,7 @@ billTier:'服务档位',billRatio:'倍率',billOriginal:'原始',billTheoretical
 billActual:'上游扣费',billDiff:'差额',billNone:'该请求无费用明细（未配置单价或对账功能关闭）',
 noEvents:'无',
 confirmText:'{from} 失败（{trigger}），切到 {to}？{note}',
-wizardCopy:'复制接入配置',wizardCopied:'已复制',wizardAuto:'已自动选中正在调用模型的软件：{name}（{cat}，最近 {mins} 分钟内 {n} 次请求，模型 {model}）。下方地址与协议已按它填好，复制配置到该软件即可。',wizardAutoNone:'还没检测到正在调用模型的软件。先在下方选一个候选软件，按地址填好并发一条请求，回来重开向导就会自动选中它。订阅登录、不能改接口地址的软件无法接入。',wizardKeepNote:'自动识别正在运行的软件和它现有的第三方供应商：网关上游设为原供应商，只把软件 baseURL 指向网关，继续用原第三方、原模型。应用前先预览，只改指定文件字段，可一键还原。不读、不显示密钥值。',wizardRunning:'正在运行 / 已安装',wizardProfile:'现有供应商配置',wizardConversation:'现有对话（可选）',wizardPreview:'预览将改什么',wizardApply:'确认接入（保留原第三方）',wizardRestoreLabel:'已接入记录',wizardRestore:'一键还原原地址',wizardManualNote:'检测不到时手动选软件，填它现在的供应商地址与模型；网关上游自动设好，你只需把软件 baseURL 改成网关地址。订阅登录、不能改接口地址的软件无法接入。',wizardManualBasePh:'现有供应商 base URL',wizardManualModelPh:'模型名',wizardManualApply:'确认并设置网关上游',wizardUpstreamNote:'换第三方供应商：在这里改网关上游即可，软件不用再动。',wizardUpstreamSave:'保存上游',wizardRunningTag:'正在运行',wizardInstalledTag:'已安装未运行',wizardNoProfile:'没读到现有供应商配置，用下方手动路径',wizardNoConv:'（不选对话）',wizardAutoRunning:'已自动选中正在运行的软件：{name}。现有供应商与模型已读出，预览确认后接入，继续用原第三方。',wizardNoneRunning:'没检测到正在运行的已知软件。原因：软件没打开、跑在通用宿主进程里、或不在已知清单。下方可手动选软件并填现有供应商地址。',wizardPlanFile:'将改文件：{file}',wizardPlanField:'字段：{field}',wizardPlanFromTo:'{from} → {to}',wizardPlanUpstream:'网关上游将设为：{base}（模型 {model}，协议 {proto}）',wizardPlanRestore:'还原值已保存，可一键改回 {value}',wizardApplied:'已接入 ✅ 软件重启/重载供应商后生效；继续用原第三方。',wizardRestored:'已还原原地址 ✅',wizardFailed:'失败：{error}',wizardUpstreamSaved:'上游已保存 ✅ 软件不用改。',wizardDetected:'检测到客户端目录：{names}',wizardNone:'未检测到已知 Agent 目录，不影响手动接入。',wizardNoModel:'暂无启用的模型，仍可运行本地自检。',
+wizardCopy:'复制接入配置',wizardFoldRestore:'已接入记录 / 一键还原',wizardFoldManual:'手动接入（检测不到时）',wizardFoldCopy:'复制接入配置',wizardFoldUpstream:'换第三方供应商',wizardFoldNotes:'说明与本地自检',wizardGatewayLive:'网关实时请求',wizardInferredTag:'自动推断正在运行',wizardCopied:'已复制',wizardAuto:'已自动选中正在调用模型的软件：{name}（{cat}，最近 {mins} 分钟内 {n} 次请求，模型 {model}）。下方地址与协议已按它填好，复制配置到该软件即可。',wizardAutoNone:'还没检测到正在调用模型的软件。先在下方选一个候选软件，按地址填好并发一条请求，回来重开向导就会自动选中它。订阅登录、不能改接口地址的软件无法接入。',wizardKeepNote:'自动识别正在运行的软件和它现有的第三方供应商：网关上游设为原供应商，只把软件 baseURL 指向网关，继续用原第三方、原模型。应用前先预览，只改指定文件字段，可一键还原。不读、不显示密钥值。',wizardRunning:'正在运行 / 已安装',wizardProfile:'现有供应商配置',wizardConversation:'现有对话（可选）',wizardPreview:'预览将改什么',wizardApply:'确认接入（保留原第三方）',wizardRestoreLabel:'已接入记录',wizardRestore:'一键还原原地址',wizardManualNote:'检测不到时手动选软件，填它现在的供应商地址与模型；网关上游自动设好，你只需把软件 baseURL 改成网关地址。订阅登录、不能改接口地址的软件无法接入。',wizardManualBasePh:'现有供应商 base URL',wizardManualModelPh:'模型名',wizardManualApply:'确认并设置网关上游',wizardUpstreamNote:'换第三方供应商：在这里改网关上游即可，软件不用再动。',wizardUpstreamSave:'保存上游',wizardRunningTag:'正在运行',wizardInstalledTag:'已安装未运行',wizardNoProfile:'没读到现有供应商配置，用下方手动路径',wizardNoConv:'（不选对话）',wizardAutoRunning:'已自动选中正在运行的软件：{name}。现有供应商与模型已读出，预览确认后接入，继续用原第三方。',wizardNoneRunning:'没检测到正在运行的已知软件。原因：软件没打开、跑在通用宿主进程里、或不在已知清单。下方可手动选软件并填现有供应商地址。',wizardPlanFile:'将改文件：{file}',wizardPlanField:'字段：{field}',wizardPlanFromTo:'{from} → {to}',wizardPlanUpstream:'网关上游将设为：{base}（模型 {model}，协议 {proto}）',wizardPlanRestore:'还原值已保存，可一键改回 {value}',wizardApplied:'已接入 ✅ 软件重启/重载供应商后生效；继续用原第三方。',wizardRestored:'已还原原地址 ✅',wizardFailed:'失败：{error}',wizardUpstreamSaved:'上游已保存 ✅ 软件不用改。',wizardDetected:'检测到客户端目录：{names}',wizardNone:'未检测到已知 Agent 目录，不影响手动接入。',wizardNoModel:'暂无启用的模型，仍可运行本地自检。',
 importDiff:'导入差异:\n{paths}\n确认应用？',purgeConfirm:'清除全部本地缓存、日志、调试记录和凭据引用？',purged:'已清理: {report}',
 cmdDiagnose:'一键诊断',cmdWizard:'接入向导',cmdExportConfig:'导出配置',cmdExportRequests:'导出请求明细',cmdPurge:'一键清理 purge',cmdRefresh:'刷新',
 sug_cache:'缓存命中率约 {pct}%，偏低。可尝试：同一会话多轮对话、保持系统提示词与工具定义不变、避免频繁切换模型，前缀稳定有助于命中缓存、降低输入费用。',
@@ -736,7 +750,7 @@ billTier:'Tier',billRatio:'Ratio',billOriginal:'Original',billTheoretical:'Theor
 billActual:'Upstream charge',billDiff:'Difference',billNone:'No cost detail for this request (no unit price configured, or billing is off)',
 noEvents:'None',
 confirmText:'{from} failed ({trigger}). Switch to {to}? {note}',
-wizardCopy:'Copy connection config',wizardCopied:'Copied',wizardAuto:'Auto-selected the app now calling models: {name} ({cat}, {n} requests in the last {mins} min, model {model}). Address and protocol below are filled for it; copy the config into that app.',wizardAutoNone:'No app calling models detected yet. Pick a candidate below, fill in the address, send one request, then reopen the wizard and it will auto-select it. Subscription-login apps that cannot change their API address cannot connect.',wizardKeepNote:'Auto-detects running software and its current third-party provider: the gateway upstream becomes that provider and only the app baseURL is pointed at the gateway, so you keep the original provider and model. Preview first; only the named file/field changes; one-click restore. Secret values are never read or shown.',wizardRunning:'Running / installed',wizardProfile:'Existing provider config',wizardConversation:'Existing conversation (optional)',wizardPreview:'Preview changes',wizardApply:'Confirm connect (keep provider)',wizardRestoreLabel:'Connected records',wizardRestore:'Restore original URL',wizardManualNote:'If nothing is detected, pick the software manually and fill in its current provider URL and model; the gateway upstream is set for you and you only change the app baseURL to the gateway. Subscription-login apps that cannot change their API address cannot connect.',wizardManualBasePh:'Current provider base URL',wizardManualModelPh:'Model name',wizardManualApply:'Confirm & set upstream',wizardUpstreamNote:'Switching third-party provider: change the gateway upstream here; the app needs no further changes.',wizardUpstreamSave:'Save upstream',wizardRunningTag:'running',wizardInstalledTag:'installed, not running',wizardNoProfile:'No existing provider config read; use the manual path below',wizardNoConv:'(no conversation)',wizardAutoRunning:'Auto-selected running software: {name}. Its current provider and model were read; preview and confirm to connect, keeping the original provider.',wizardNoneRunning:'No known running software detected (closed, hosted in a generic process, or not in the known list). Pick software manually below and fill in its current provider URL.',wizardPlanFile:'File to change: {file}',wizardPlanField:'Field: {field}',wizardPlanFromTo:'{from} → {to}',wizardPlanUpstream:'Gateway upstream will be: {base} (model {model}, protocol {proto})',wizardPlanRestore:'Restore value saved; one click puts back {value}',wizardApplied:'Connected ✅ Takes effect after the app restarts/reloads its provider; original provider kept.',wizardRestored:'Original URL restored ✅',wizardFailed:'Failed: {error}',wizardUpstreamSaved:'Upstream saved ✅ No app change needed.',wizardDetected:'Client directories found: {names}',wizardNone:'No known agent directory found. Manual setup still works.',wizardNoModel:'No enabled models. The local check still works.',
+wizardCopy:'Copy connection config',wizardFoldRestore:'Connected records / restore',wizardFoldManual:'Manual connect (when nothing is detected)',wizardFoldCopy:'Copy connection config',wizardFoldUpstream:'Switch third-party provider',wizardFoldNotes:'Notes & local check',wizardGatewayLive:'Gateway live requests',wizardInferredTag:'inferred running',wizardCopied:'Copied',wizardAuto:'Auto-selected the app now calling models: {name} ({cat}, {n} requests in the last {mins} min, model {model}). Address and protocol below are filled for it; copy the config into that app.',wizardAutoNone:'No app calling models detected yet. Pick a candidate below, fill in the address, send one request, then reopen the wizard and it will auto-select it. Subscription-login apps that cannot change their API address cannot connect.',wizardKeepNote:'Auto-detects running software and its current third-party provider: the gateway upstream becomes that provider and only the app baseURL is pointed at the gateway, so you keep the original provider and model. Preview first; only the named file/field changes; one-click restore. Secret values are never read or shown.',wizardRunning:'Running / installed',wizardProfile:'Existing provider config',wizardConversation:'Existing conversation (optional)',wizardPreview:'Preview changes',wizardApply:'Confirm connect (keep provider)',wizardRestoreLabel:'Connected records',wizardRestore:'Restore original URL',wizardManualNote:'If nothing is detected, pick the software manually and fill in its current provider URL and model; the gateway upstream is set for you and you only change the app baseURL to the gateway. Subscription-login apps that cannot change their API address cannot connect.',wizardManualBasePh:'Current provider base URL',wizardManualModelPh:'Model name',wizardManualApply:'Confirm & set upstream',wizardUpstreamNote:'Switching third-party provider: change the gateway upstream here; the app needs no further changes.',wizardUpstreamSave:'Save upstream',wizardRunningTag:'running',wizardInstalledTag:'installed, not running',wizardNoProfile:'No existing provider config read; use the manual path below',wizardNoConv:'(no conversation)',wizardAutoRunning:'Auto-selected running software: {name}. Its current provider and model were read; preview and confirm to connect, keeping the original provider.',wizardNoneRunning:'No known running software detected (closed, hosted in a generic process, or not in the known list). Pick software manually below and fill in its current provider URL.',wizardPlanFile:'File to change: {file}',wizardPlanField:'Field: {field}',wizardPlanFromTo:'{from} → {to}',wizardPlanUpstream:'Gateway upstream will be: {base} (model {model}, protocol {proto})',wizardPlanRestore:'Restore value saved; one click puts back {value}',wizardApplied:'Connected ✅ Takes effect after the app restarts/reloads its provider; original provider kept.',wizardRestored:'Original URL restored ✅',wizardFailed:'Failed: {error}',wizardUpstreamSaved:'Upstream saved ✅ No app change needed.',wizardDetected:'Client directories found: {names}',wizardNone:'No known agent directory found. Manual setup still works.',wizardNoModel:'No enabled models. The local check still works.',
 importDiff:'Import changes:\n{paths}\nApply?',purgeConfirm:'Clear all local cache, logs, debug records and credential references?',purged:'Purged: {report}',
 cmdDiagnose:'Diagnose',cmdWizard:'Connection guide',cmdExportConfig:'Export config',cmdExportRequests:'Export requests',cmdPurge:'Purge local data',cmdRefresh:'Refresh',
 sug_cache:'Cache hit rate is about {pct}%, on the low side. Try multi-turn conversations in one session, keep the system prompt and tool definitions unchanged, and avoid frequent model switching; a stable prefix improves cache hits and lowers input cost.',
@@ -1259,8 +1273,9 @@ let wizardGroupCollapsed={};
 function groupWizardActive(list){
  const groups=new Map();
  list.forEach((c,i)=>{
-  const key=c.appId||c.appName||'other';
-  if(!groups.has(key))groups.set(key,{key,appId:c.appId||null,appName:c.appName||c.appId||'—',items:[]});
+  const unclassified=!c.appId&&(!c.appName||/^(unknown|gateway|gateway-live|other)$/i.test(c.appName));
+  const key=unclassified?'gateway-live':(c.appId||c.appName||'other');
+  if(!groups.has(key))groups.set(key,{key,appId:c.appId||null,appName:unclassified?'gateway-live':(c.appName||c.appId||'—'),items:[]});
   groups.get(key).items.push({c,i})});
  const conns=wizardDiscovery?.connections||S?.connections||[];
  const connectedIds=new Set(conns.map(x=>x.appId).filter(Boolean));
@@ -1287,7 +1302,7 @@ function renderWizardActive(){
   ${c.appId?`<button type="button" data-connect-active="${i}">${escHtml(t('wizardConnectThis'))}</button>`:''}</div>`).join('');
   return `<div class="app-group ${collapsed?'collapsed':''}" data-app-group="${escHtml(g.key)}">
   <button type="button" class="app-group-head" data-group-toggle="${escHtml(g.key)}" aria-expanded="${!collapsed}" aria-label="${escHtml(t('wizardGroupToggle',{name:g.appName}))}">
-   <span class="app-name">${escHtml(g.appName)}</span>
+   <span class="app-name">${escHtml(g.key==='gateway-live'?t('wizardGatewayLive'):g.appName)}</span>
    <span class="chip">${escHtml(t('wizardGroupRunning',{n:g.running}))}</span>
    <span class="chip">${escHtml(t('wizardGroupTotal',{n:g.total}))}</span>
    <span class="chip ${g.connected?'conn':'notconn'}">${escHtml(t(g.connected?'wizardGroupConnected':'wizardGroupNotConnected'))}</span>
@@ -1321,7 +1336,7 @@ async function scanWizard(){
   const apps=wizardApps();const cands=S?.clientCandidates||[];
   if(!$('wizardCandidate').options.length)
    $('wizardCandidate').innerHTML=cands.map(c=>`<option value="${c.id}">${c.name} · ${I18N[lang]['sw_'+c.category]||c.category}</option>`).join('');
-  $('wizardRunning').innerHTML=apps.map(a=>`<option value="${escHtml(a.id)}">${escHtml(a.name)} · ${escHtml(t(a.running?'wizardRunningTag':'wizardInstalledTag'))}${a.windowTitle?' · '+escHtml(a.windowTitle):''}</option>`).join('');
+  $('wizardRunning').innerHTML=apps.map(a=>`<option value="${escHtml(a.id)}">${escHtml(a.name)} · ${escHtml(t(a.running?'wizardRunningTag':'wizardInstalledTag'))}${a.inferred?' · '+escHtml(t('wizardInferredTag')):''}${a.windowTitle?' · '+escHtml(a.windowTitle):''}</option>`).join('');
   const autoConv=wizardDiscovery?.autoSelectConversation;
   const follow=$('wizardAutoFollow').checked&&Date.now()-wizardManualPickAt>30000;
   if(follow&&autoConv?.appId)$('wizardRunning').value=autoConv.appId;

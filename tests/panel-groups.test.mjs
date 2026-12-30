@@ -22,7 +22,7 @@ check('分组容器与组头样式: app-group / head / body 网格, 折叠隐藏
 
 check('组头显示软件名+正在跑数量+总数+接入状态+运行标签', () => {
   assert.ok(panel.includes('data-app-group="${escHtml(g.key)}"'));
-  assert.ok(panel.includes('<span class="app-name">${escHtml(g.appName)}</span>'));
+  assert.ok(panel.includes('class="app-name"') && panel.includes("t('wizardGatewayLive')"));
   assert.ok(panel.includes("t('wizardGroupRunning',{n:g.running})"));
   assert.ok(panel.includes("t('wizardGroupTotal',{n:g.total})"));
   assert.ok(panel.includes("t(g.connected?'wizardGroupConnected':'wizardGroupNotConnected')"));
@@ -80,13 +80,15 @@ check('分组逻辑: 按软件归组, 正在跑多的组排前, 接入状态正�
   assert.deepEqual(groups[1].items.map(x => x.i), [0, 2]);
 });
 
-check('分组逻辑: 无 appId 的网关实时对话单独成组不丢失', () => {
+check('分组逻辑: 无 appId 的网关实时对话单独成组不丢失, unknown 归为 gateway-live', () => {
   const group = make({ connections: [] }, []);
   const groups = group([
-    { appId: null, appName: 'codex', conversationId: 'gw1', title: 'live', state: 'running', running: true, updatedMs: 10 }]);
-  assert.equal(groups.length, 1);
-  assert.equal(groups[0].total, 1);
-  assert.equal(groups[0].connected, false);
+    { appId: null, appName: 'codex', conversationId: 'gw1', title: 'live', state: 'running', running: true, updatedMs: 10 },
+    { appId: null, appName: 'unknown', conversationId: 'gw2', title: 'live2', state: 'running', running: true, updatedMs: 20 }]);
+  assert.equal(groups.length, 2);
+  assert.ok(groups.some(g => g.key === 'gateway-live' && g.appName === 'gateway-live'));
+  assert.ok(!groups.some(g => g.appName === 'unknown'));
+  assert.equal(groups.find(g => g.appName === 'codex').connected, false);
 });
 
 console.log(`\n${passed} panel-groups tests passed`);
