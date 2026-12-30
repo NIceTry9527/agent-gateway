@@ -1,5 +1,19 @@
 # Changelog / 更新日志
 
+## v0.8.2 — 2026-12-30
+
+- 删除省钱/均衡/极速预设档位切换（面板按钮、命令面板、快捷键、`/preset` 接口、`preset` 配置字段与 preset 逻辑全部移除；旧 config 里的 `preset` 加载时自动忽略）。定位写清：只做透明监控与接入，不承担 CC Switch 的供应商切换/省钱档位功能；各功能开关本身保留、逐个可控
+- 透明化加固：请求不加 `X-Forwarded-For`/`Via` 等转发头与追踪头，代理标识头（forwarded/via/x-forwarded-*/x-real-ip/x-gateway* 等）剥除，客户端 UA 与其他请求头原样透传，未配网关凭据时原密钥透传；优化/压缩等变换关闭时请求体字节级透传，流式分块到达即转发（含背压）
+- 响应不加网关标识头，上游错误原样返回；本地错误改用上游协议错误格式（OpenAI 式/Anthropic 式），不再暴露 gateway 字样
+- 面板接入页与 README 双版写清与 Magpie 式第三方网关的区别（本机回环、单用户、原密钥透传、不汇聚他人流量）及风险边界：不能保证任何供应商检测策略，以供应商条款为准，不夸大
+- 268 项自动化测试通过（新增透明化 12 项，删预设相关 2 项）
+
+- Removed saver/balanced/speed preset switching entirely (panel buttons, command palette, hotkeys, `/preset` endpoint, `preset` config field and logic; legacy `preset` in old configs is ignored on load). Positioning stated plainly: transparent monitoring + connect only, not CC Switch-style provider switching or cost/speed tiers; individual feature switches remain
+- Transparency hardening: no `X-Forwarded-For`/`Via` forwarding or tracing headers added, proxy-identifying headers stripped, client User-Agent and other headers forwarded as-is, original key passed through when no gateway credential is configured; byte-for-byte request body with transforms off, streaming chunks forwarded as they arrive (with backpressure)
+- No gateway-identifying response headers; upstream errors returned raw; local errors now use the upstream protocol's error shape (OpenAI-style / Anthropic-style) and never name this software
+- Panel connect page and both READMEs state the difference from a Magpie-style third-party gateway (loopback-only, single user, original key, no pooling of others' traffic) and the risk boundary: no guarantee against any provider detection policy; provider terms govern
+- 268 automated tests passed (12 new transparency tests, 2 preset tests removed)
+
 ## v0.8.1 — 2026-12-30
 
 - 接入界面在最开始：面板打开先进入「接入」页；未接入任何软件（config 无 connections 记录）时监控墙/费用对账/数据洞察/审计/优化/设置全部锁定，不能看图和数据，并显示需先接入；接入成功自动解锁并进入监控墙；已接入过的直接进监控墙；还原到零个接入会重新锁定

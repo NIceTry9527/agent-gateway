@@ -1,32 +1,7 @@
-// Policy layer: presets, output/reasoning caps, budget, compression, tool trim,
+// Policy layer: output/reasoning caps, budget, compression, tool trim,
 // dynamic-content handling, tool ordering, cache-drop attribution.
 // Every intervention here runs ONLY when its feature switch is on (default off),
 // so with everything off the gateway is a transparent pipe.
-
-export const PRESETS = {
-  saver:    { label: '省钱', concurrency: { global: 4, perModel: 2, perConversation: 1 },
-    features: { failover: true, concurrency: true, metrics: true, panel: true, prefixAudit: true, outputLimit: true, compression: true, toolTrim: true, budget: true, notifications: true, charts: true, statusline: true },
-    limits: { maxOutputTokens: 4096, reasoningEffortMax: 'medium', continuations: 2 },
-    compression: { light: 0.5, summary: 0.7, full: 0.9, keepRecent: 6 } },
-  balanced: { label: '均衡', concurrency: { global: 8, perModel: 4, perConversation: 2 },
-    features: { failover: true, concurrency: true, metrics: true, panel: true, prefixAudit: true, outputLimit: false, compression: true, toolTrim: true, budget: false, notifications: true, charts: true, statusline: true },
-    limits: { maxOutputTokens: 8192, reasoningEffortMax: 'high', continuations: 3 },
-    compression: { light: 0.6, summary: 0.8, full: 0.95, keepRecent: 8 } },
-  speed:    { label: '极速', concurrency: { global: 16, perModel: 8, perConversation: 4 },
-    features: { failover: true, concurrency: true, metrics: true, panel: true, prefixAudit: true, outputLimit: false, compression: false, toolTrim: false, budget: false, notifications: true, charts: true, statusline: true },
-    limits: { maxOutputTokens: 16384, reasoningEffortMax: 'max', continuations: 5 },
-    compression: { light: 0.7, summary: 0.85, full: 0.97, keepRecent: 12 } },
-};
-
-export function applyPreset(cfg, name) {
-  const p = PRESETS[name]; if (!p) throw new Error('unknown preset ' + name);
-  cfg.preset = name;
-  cfg.concurrency = { ...cfg.concurrency, ...p.concurrency };
-  cfg.features = { ...cfg.features, ...p.features };
-  cfg.limits = { ...cfg.limits, ...p.limits };
-  cfg.compression = { ...cfg.compression, ...p.compression };
-  return cfg;
-}
 
 const EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 export function capEffort(effort, max) {

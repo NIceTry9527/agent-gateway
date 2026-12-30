@@ -1,10 +1,10 @@
-# agent-gateway v0.8.1 测试报告
+# agent-gateway v0.8.2 测试报告
 
 日期：2026-12-30。环境：Linux，Node（零运行时依赖）。全部 mock 上游，零真实额度，未调用其他模型。
 
 ## 结果
 
-`npm test`：**258 项全部通过，0 失败**（v0.8.1 新增接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
+`npm test`：**268 项全部通过，0 失败**（v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
 
 覆盖：
 - 透明透传：SSE 原样、请求体未改、UA 未改、无追踪头
@@ -14,7 +14,7 @@
 - 输出控制：上限下发、reasoning 上限、超长续写合并
 - 预算：决策单元 + 超限暂停 429
 - 上下文：动态内容后置识别、工具裁剪+引用取回、分级压缩触发与节省、掉缓存四类归因
-- 面板/API：预设、策略即时生效、拖拽排序接口、配置导出无密钥、导入差异预览、一键诊断、向导、多对话/Agent 统计/日柱数据、请求导出、状态行
+- 面板/API：策略即时生效、拖拽排序接口、配置导出无密钥、导入差异预览、一键诊断、向导、多对话/Agent 统计/日柱数据、请求导出、状态行
 - 隐私：标准模式落盘不含正文、脱敏预览、凭据接口降级说明、purge 回报与文件清除、调试自动切回严格
 - Codex 状态栏 MCP provider（stdio initialize/tools/list/tools/call）
 - 费用对账（v0.3.0）：比率算价与明细拆分（输入/输出/缓存读取、单价、档位、倍率、原始/理论）、差额与偏差率、差额分类、偏差汇总走势、用量建议（缓存低/输出与推理占比高/贵模型占比/RPM 接近上限）、额度（总额-已用、余额优先、低额度）、耗尽预测（加权速度、样本不足）、RPM/TPM 全局与每模型、网关集成（上游 cost 自动对账、手动录入、额度接口、stats 对账区块）
@@ -57,3 +57,5 @@
 - 正在运行识别与保留第三方接入（v0.8.0，tests/discover-connect.test.mjs 15 项）：PowerShell JSON/tasklist CSV/ps 进程解析、DSH/Codex/Orca/Chatbox/Gemini 正在跑识别与无关进程不误报、自动选中正在跑且有配置的软件、Codex TOML/DSH JSON/Claude env/Continue YAML 现有供应商解析、密钥值不出现在任何结果、对话只读索引标题、预览文件/字段/改前改后/上游/还原值、应用只改指定字段（其余字节不变）、一键还原、防回环、预览后配置被改拒绝写入、手动路径、检测不到给原因、面板改上游换第三方、网关 API discover/preview/apply/restore 全流程。全部 mock（虚构进程列表+临时 home 配置样本），未改真实软件配置。
 - 接入优先与自动跟随（v0.8.1，tests/connect-first.test.mjs 11 项）：接入页签最前、数据页签默认禁用、接入区默认展开、body 初始锁定无数据闪现、setSection/setView 锁定守卫、refresh 未接入不渲染数据、接入成功解锁进监控墙、已接入直接解锁、还原到零重新锁定、stats.connected；活动判定（索引状态/窗口标题/5 分钟内更新=正在跑，30 分钟内=最近，更久=空闲，软件未跑不算）；多个对话全部列出且正在跑排前；discover 自动选正在跑对话+scannedAt；网关 API discover 合并网关实时对话；面板 5 秒轮询/自动跟随/逐个接入按钮；icon.ico 多尺寸（16/24/32/48/64/128/256 PNG-in-ICO）与 create-shortcut.ps1 IconLocation/删旧快捷方式。全部 mock（虚构进程+临时 home），未改真实软件配置，Windows 桌面图标实际显示待真机确认（重跑 Create Desktop Shortcut.cmd）。
 - 未验证：Windows 真机进程枚举与 DSH/Orca/Chatbox 真实配置目录结构（样本按已知路径虚构）、各软件改 baseURL 后是否需重启才生效、真实第三方上游经网关转发（沿用既有透传/转换覆盖）。
+
+- 删除预设+透明化（v0.8.2，tests/transparency.test.mjs 12 项）：cleanProxyHeaders 剥除 forwarded/via/x-forwarded-*/x-real-ip/x-gateway* 并保留 UA/自定义头/原密钥；集成断言上游收到原 UA/自定义头/原 Authorization 且无转发/网关头；变换关闭时请求体字节级一致（空格/顺序/未知字段）；响应保留上游自定义头、剥除 via/x-forwarded-for；流式首块在上游结束前到达；上游错误状态/正文/request-id 原样；本地错误 OpenAI 式与 Anthropic 式且不含 gateway 字样；面板无预设按钮、stats 无 preset、preset 接口 404、透明定位说明存在。全部 mock。

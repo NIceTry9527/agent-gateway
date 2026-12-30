@@ -203,7 +203,7 @@ const types = { json: 'application/json', array: 'application/json', sse: 'text/
 export function writeClient(res, route, obj, final, status = 200) {
   const first = !res.headersSent;
   const format = first && status >= 400 ? 'json' : route.framing;
-  if (first) res.writeHead(status, { 'content-type': types[format] + '; charset=utf-8', 'cache-control': 'no-store' });
+  if (first) res.writeHead(status, { 'content-type': types[format] + '; charset=utf-8' });
   const json = JSON.stringify(obj);
   const frame = format === 'sse' ? `data: ${json}\n\n` : format === 'ndjson' ? json + '\n'
     : format === 'array' ? (first ? '[' : ',') + json + (final ? ']' : '') : json;

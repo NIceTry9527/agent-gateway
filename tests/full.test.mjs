@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import { spawn } from 'node:child_process';
 import { createGateway, defaultConfig, configDiff, redactConfig, fetch } from './loopback.mjs';
 import { convertRequest, normalizeResponse, renderResponse, StreamTranslator } from '../src/convert.mjs';
-import { applyPreset, compress, trimToolResults, postponeDynamic, cacheDropReason, budgetDecision } from '../src/policy.mjs';
+import { compress, trimToolResults, postponeDynamic, cacheDropReason, budgetDecision } from '../src/policy.mjs';
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log('✔', name); };
@@ -103,14 +103,13 @@ const chatSSE = (res, text = 'hello', usage = { prompt_tokens: 100, prompt_token
   g.server.close(); up.srv.close();
 }
 
-// --- panel policy / preset / order / import-export / diagnose / wizard ---
+// --- panel policy / order / import-export / diagnose / wizard ---
 {
   const up = await mock((req, res) => chatSSE(res));
   const g = await gw([{ name: 'm1', baseUrl: up.url }, { name: 'm2', baseUrl: up.url }]);
-  let r = await post(g.url + '/__panel/api/preset', { name: 'saver' }); let j = await r.json();
-  check('预设档位应用', () => { assert.equal(j.preset, 'saver'); assert.equal(g.cfg.concurrency.global, 4); assert.equal(g.cfg.features.outputLimit, true); });
+  let r, j;
   r = await post(g.url + '/__panel/api/config', { concurrency: { global: 3 } }); j = await r.json();
-  check('面板改策略即时生效+自定义', () => { assert.equal(g.cfg.concurrency.global, 3); assert.equal(j.preset, 'custom'); });
+  check('面板改策略即时生效', () => { assert.equal(g.cfg.concurrency.global, 3); assert.ok(!('preset' in j)); });
   r = await post(g.url + '/__panel/api/models/order', { order: ['m2', 'm1'] }); j = await r.json();
   check('模型拖拽排序接口', () => assert.deepEqual(j.order, ['m2', 'm1']));
   const exported = await (await fetch(g.url + '/__panel/api/config/export')).json();
@@ -119,8 +118,8 @@ const chatSSE = (res, text = 'hello', usage = { prompt_tokens: 100, prompt_token
   check('配置导入差异预览', () => assert.ok(j.diff.some(d => d.path === 'mode')));
   const diag = await (await fetch(g.url + '/__panel/api/diagnose')).json();
   check('一键诊断', () => assert.ok(diag.checks.length >= 4));
-  r = await post(g.url + '/__panel/api/wizard', { preset: 'balanced' }); j = await r.json();
-  check('首次启动向导探测+预设', () => { assert.ok('detected' in j); assert.equal(j.preset, 'balanced'); });
+  r = await post(g.url + '/__panel/api/wizard', {}); j = await r.json();
+  check('首次启动向导探测', () => { assert.ok('detected' in j); assert.ok(!('preset' in j)); });
   const page = await (await fetch(g.url + '/__panel')).text();
   check('面板含命令面板/向导/拖拽/对话列表', () => assert.ok(page.includes('palette') && page.includes('wizardDlg') && page.includes('draggable') && page.includes('convs')));
   g.server.close(); up.srv.close();
@@ -271,11 +270,8 @@ check('预算闸门决策', () => {
   g.server.close(); up.srv.close();
 }
 
-// --- preset unit + config diff/redact ---
+// --- config diff/redact ---
 {
-  const cfg = structuredClone(defaultConfig);
-  applyPreset(cfg, 'speed');
-  check('预设单元: 极速并发', () => assert.equal(cfg.concurrency.global, 16));
   if (process.argv.includes('--sensitive-fixtures')) check('配置脱敏与差异', () => {
     assert.ok(!JSON.stringify(redactConfig({ models: [{ apiKey: 'x' }], panelToken: 'y' })).includes('"x"'));
     assert.ok(configDiff({ mode: 'auto' }, { mode: 'manual' }).length === 1);

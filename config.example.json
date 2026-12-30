@@ -5,7 +5,6 @@
   "_panelToken": "Optional: set a fixed string to reuse the same panel URL every start; null = random each start, full URL written to panel-url.txt next to this config. / 可选：填固定字符串则每次用同一面板地址；null 表示每次随机，完整地址写到本配置同目录 panel-url.txt。",
   "browserOrigins": [],
   "mode": "manual",
-  "preset": "balanced",
   "privacy": "strict",
   "features": {
     "failover": true,

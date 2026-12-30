@@ -20,7 +20,7 @@ import { entrance, modelList, clientRequest, clientReply, clientError, writeClie
 import { softwareOf, softwareStats, clientNameOf, activeClients, CLIENT_CANDIDATES } from './clients.mjs';
 import { localCheck } from './local-check.mjs';
 import { discoverApps, findProfile, buildConnectPlan, buildManualPlan, applyConnectPlan, restoreConnection, upsertUpstreamModel, appById, isGatewayUrl } from './discover.mjs';
-import { PRESETS, applyPreset, applyLimits, sortTools, dynamicContent, postponeDynamic,
+import { applyLimits, sortTools, dynamicContent, postponeDynamic,
   trimToolResults, compress, cacheDropReason, budgetDecision, estimateTokens, contextComposition } from './policy.mjs';
 import { priceDetail, deviation, deviationSummary, suggestions, quotaView, forecast, rpmStats } from './billing.mjs';
 import { insights, waterfall } from './insights.mjs';
@@ -37,7 +37,6 @@ export const defaultConfig = {
   mode: 'manual', // manual (default): failover needs panel confirmation; auto: switch directly
   failoverModes: {}, // per-trigger override: {http429:'auto', http5xx:'auto', network:'auto', ttft:'manual', budget:'manual'}
   manualConfirmTimeoutMs: 120000,
-  preset: 'balanced',
   privacy: 'strict', // strict | standard | debug
   privacyCategories: { body: false, links: false, headers: false, paths: false, costs: true },
   retentionDays: 7,
@@ -84,6 +83,7 @@ export function loadConfig(file) {
   let cfg = structuredClone(defaultConfig);
   if (file && fs.existsSync(file)) cfg = deepMerge(cfg, JSON.parse(fs.readFileSync(file, 'utf8')));
   cfg.requirePanelToken = true;
+  delete cfg.preset; // legacy saver/balanced/speed presets removed in v0.8.2
   cfg.__file = file || null;
   return cfg;
 }
@@ -124,7 +124,7 @@ main{max-width:560px;padding:32px;line-height:1.7}code{background:#f2f2f7;paddin
 export function redactConfig(cfg) {
   const c = structuredClone(cfg);
   for (const m of c.models || []) { delete m.apiKey; delete m.key; }
-  delete c.panelToken; delete c.__file; delete c.connections;
+  delete c.panelToken; delete c.__file; delete c.connections; delete c.preset;
   return c;
 }
 export function configDiff(a, b) {
@@ -255,7 +255,35 @@ function upstreamRequest(model, reqPath, headers, bodyBuf, ttftTimeoutMs) {
 }
 const readBody = async req => { const c = []; for await (const x of req) c.push(x); return Buffer.concat(c); };
 const sendJson = (res, status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
-const gatewayError = (res, status, msg, extra = {}) => sendJson(res, status, { error: { message: 'agent-gateway: ' + redact(msg), type: 'gateway_error', ...extra } });
+const gatewayError = (res, status, msg, extra = {}) => sendJson(res, status, { error: { message: redact(msg), type: 'api_error', ...extra } });
+// Transparency (v0.8.2): never add forwarding/tracing/gateway-identifying
+// headers, never rewrite the client's User-Agent. Hop-by-hop headers and
+// proxy-identifying headers are stripped; every other client header is
+// forwarded as-is. The same applies to upstream response headers.
+const PROXY_HEADER = /^(forwarded|via|proxy-connection|x-forwarded-.*|x-real-ip|x-client-ip|true-client-ip|cf-connecting-ip|x-proxy-.*|x-gateway.*|x-agent-gateway.*)$/i;
+export function cleanProxyHeaders(headers) {
+  const out = { ...headers };
+  for (const k of Object.keys(out)) {
+    if (PROXY_HEADER.test(k) || ['host', 'content-length', 'connection', 'transfer-encoding', 'x-panel-token'].includes(k.toLowerCase())) delete out[k];
+  }
+  return out;
+}
+// Local errors use the upstream protocol's own error shape and never name
+// this software: OpenAI-style for chat/responses, Anthropic-style for messages.
+export function upstreamErrorBody(status, msg, proto = 'chat', extra = {}) {
+  const message = redact(String(msg));
+  if (proto === 'anthropic') {
+    const type = status === 400 ? 'invalid_request_error' : status === 401 ? 'authentication_error'
+      : status === 403 ? 'permission_error' : status === 404 ? 'not_found_error'
+      : status === 429 ? 'rate_limit_error' : status === 529 ? 'overloaded_error' : 'api_error';
+    return { type: 'error', error: { type, message, ...extra } };
+  }
+  const type = status === 400 || status === 404 ? 'invalid_request_error'
+    : status === 401 ? 'authentication_error' : status === 403 ? 'permission_error'
+    : status === 429 ? 'rate_limit_error' : 'api_error';
+  return { error: { message, type, param: null, code: extra.code ?? null, ...extra } };
+}
+const upstreamError = (res, status, msg, proto, extra) => sendJson(res, status, upstreamErrorBody(status, msg, proto, extra));
 
 
 export function lastUserText(body) {
@@ -355,9 +383,7 @@ export function createGateway(cfg, deps = {}) {
     }
     const untouched = !converting && !notes.length && body && (body.model === (model.upstreamModel || model.name));
     const outBuf = untouched ? rawBody : Buffer.from(JSON.stringify(outBodyObj ?? {}), 'utf8');
-    const headers = { ...req.headers };
-    delete headers.host; delete headers['content-length']; delete headers.connection;
-    delete headers['transfer-encoding']; delete headers['x-panel-token'];
+    const headers = cleanProxyHeaders(req.headers);
     if (converting || route) {
       headers['accept-encoding'] = 'identity';
       headers['content-type'] = 'application/json';
@@ -379,7 +405,7 @@ export function createGateway(cfg, deps = {}) {
   }
 
   async function handleProxy(req, res, inProto, route = null) {
-    const fail = (status, msg) => route ? sendJson(res, status, clientError(route, status, msg)) : gatewayError(res, status, msg);
+    const fail = (status, msg) => route ? sendJson(res, status, clientError(route, status, msg)) : upstreamError(res, status, msg, inProto);
     let rawBody = await readBody(req);
     let body = null;
     try { body = JSON.parse(rawBody.toString('utf8')); } catch { return fail(400, 'Invalid JSON'); }
@@ -487,13 +513,10 @@ export function createGateway(cfg, deps = {}) {
         const types = [...new Set(auditResult.hits.map(h => h.type))];
         notify(state, cfg, 'audit-disconnected', { conversation: convId, categories, types,
           model: targetModel.name, policySource: policy.source });
-        return gatewayError(res, 403,
+        return upstreamError(res, 403,
           'pre-send audit: disconnected on hit (' + categories.join(', ') + '); nothing was sent upstream. ' +
-          'Review the audit section in the panel, or change the disposition if this is not intended.',
-          { code: 'audit_disconnected', categories, types,
-            policySource: policy.source, sourceKey: policy.sourceKey, preset: policy.preset,
-            provider: policy.provider, model: targetModel.name,
-            messageZh: '审计预检命中（' + categories.join('、') + '），已按所选处置断开，未发送到上游。可在面板审计区查看，或调整处置档。' });
+          'Review the audit section in the panel, or change the disposition if this is not intended.', inProto,
+          { code: 'audit_disconnected' });
       }
       if (auditResult.action === 'block') {
         const id = 'au_' + Math.random().toString(36).slice(2, 10);
@@ -503,7 +526,7 @@ export function createGateway(cfg, deps = {}) {
             model: targetModel.name, provider: policy.provider, policySource: policy.source,
             resolve: v => { clearTimeout(timer); state.pendingAudits.delete(id); resolve(v); } });
         });
-        if (!approved) { notify(state, cfg, 'audit-blocked', { conversation: convId }); return gatewayError(res, 403, 'pre-send audit: held for confirmation and not approved; review the audit section in the panel'); }
+        if (!approved) { notify(state, cfg, 'audit-blocked', { conversation: convId }); return upstreamError(res, 403, 'pre-send audit: held for confirmation and not approved; review the audit section in the panel', inProto, { code: 'audit_held' }); }
         // Approved: still redact secrets/PII before sending.
         const rb = redactBody(body); if (rb.changed) { body = rb.body; rawBody = Buffer.from(JSON.stringify(body), 'utf8'); bodyRedacted = true; }
       } else if (auditResult.action === 'redact') {
@@ -592,8 +615,7 @@ export function createGateway(cfg, deps = {}) {
             if (normalized.status && okStatus) recordFailure(state, cfg, model.name, new Error('HTTP ' + normalized.status));
           } else if (!okStatus || (!result.converting && !(cfg.features.outputLimit && cfg.limits.continuations > 0))) {
             // pure pass-through, byte-for-byte as it arrives
-            const resHeaders = { ...upRes.headers };
-            delete resHeaders['content-length']; delete resHeaders.connection; delete resHeaders['transfer-encoding'];
+            const resHeaders = cleanProxyHeaders(upRes.headers);
             // Only this gateway's explicit allow-list can grant browser access.
             for (const k of Object.keys(resHeaders)) if (k.startsWith('access-control-')) delete resHeaders[k];
             if (res.hasHeader('access-control-allow-origin')) resHeaders.vary = [resHeaders.vary, 'Origin'].filter(Boolean).join(', ');
@@ -601,7 +623,7 @@ export function createGateway(cfg, deps = {}) {
             let usage = null; const metricChunks = [];
             for await (const chunk of upRes) {
               if (firstByteAt === null) firstByteAt = Date.now();
-              res.write(chunk);
+              if (!res.write(chunk)) await once(res, 'drain');
               if (cfg.features.metrics || cfg.features.softwareStats) metricChunks.push(chunk);
             }
             if (metricChunks.length) {
@@ -624,7 +646,7 @@ export function createGateway(cfg, deps = {}) {
             res.once('close', cancel);
             try {
               upRes.setEncoding('utf8');
-              res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+              res.writeHead(200, { 'content-type': 'text/event-stream' });
               for await (const chunk of upRes) {
                 firstByteAt ??= Date.now();
                 const part = tr.feed(chunk);
@@ -676,7 +698,7 @@ export function createGateway(cfg, deps = {}) {
             normalized = agg;
             if (!res.writableEnded) {
               if (wantStream) {
-                res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+                res.writeHead(200, { 'content-type': 'text/event-stream' });
                 Object.assign(agg.translator, { text: agg.text, usage: agg.usage });
                 res.end(agg._sse + agg.translator.finishStream());
               }
@@ -771,13 +793,13 @@ export function createGateway(cfg, deps = {}) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.8.1', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.8.2', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
       connections: cfg.connections || [],
       connected: (cfg.connections || []).length > 0,
       clientCandidates: CLIENT_CANDIDATES,
-      mode: cfg.mode, preset: cfg.preset, privacy: cfg.privacy,
+      mode: cfg.mode, privacy: cfg.privacy,
       debugUntil: cfg.privacy === 'debug' ? state.debugUntil : null,
       features: cfg.features, concurrency: cfg.concurrency, limits: cfg.limits, budget: cfg.budget,
       compression: cfg.compression, keepalive: cfg.keepalive, privacyCategories: cfg.privacyCategories,
@@ -908,13 +930,12 @@ export function createGateway(cfg, deps = {}) {
           const payload = JSON.parse((await readBody(req)).toString('utf8') || '{}');
           if (url.pathname === '/__panel/api/config') {
             const merged = deepMerge(cfg, redactConfig(payload));
-            Object.assign(cfg, merged); cfg.preset = payload.preset || 'custom';
+            Object.assign(cfg, merged); delete cfg.preset;
             semGlobal.limit = cfg.concurrency.global;
             if (cfg.privacy === 'debug' && !state.debugUntil) state.debugUntil = Date.now() + (cfg.debugMinutes || 60) * 60000;
             saveConfig(cfg);
-            return sendJson(res, 200, { ok: true, preset: cfg.preset });
+            return sendJson(res, 200, { ok: true });
           }
-          if (url.pathname === '/__panel/api/preset') { applyPreset(cfg, payload.name); saveConfig(cfg); return sendJson(res, 200, { ok: true, preset: cfg.preset }); }
           if (url.pathname === '/__panel/api/models/order') {
             const order = payload.order || [];
             cfg.models.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
@@ -1101,10 +1122,9 @@ export function createGateway(cfg, deps = {}) {
               orca: fs.existsSync(path.join(home, '.orca'))
                 || fs.existsSync(path.join(home, 'AppData', 'Roaming', 'orca')),
             };
-            if (payload.preset) { applyPreset(cfg, payload.preset); saveConfig(cfg); }
             let test = null;
             if (payload.test && cfg.features.localCheck) test = await localCheck(createGateway, defaultConfig, cfg.features);
-            return sendJson(res, 200, { detected, preset: cfg.preset, test });
+            return sendJson(res, 200, { detected, test });
           }
         }
         return gatewayError(res, 404, 'panel api not found');
@@ -1131,9 +1151,9 @@ export function createGateway(cfg, deps = {}) {
         const models = modelList(cfg.models);
         if (pathname.endsWith('/models') && !pathname.includes('/models/')) return sendJson(res, 200, models);
         let id;
-        try { id = decodeURIComponent(pathname.split('/').at(-1)); } catch { return gatewayError(res, 400, 'Invalid model name'); }
+        try { id = decodeURIComponent(pathname.split('/').at(-1)); } catch { return upstreamError(res, 400, 'Invalid model name', 'chat'); }
         const model = models.data.find(m => m.id === id);
-        return model ? sendJson(res, 200, model) : gatewayError(res, 404, 'Model not found');
+        return model ? sendJson(res, 200, model) : upstreamError(res, 404, 'Model not found', 'chat');
       }
       if (req.method === 'POST' && route) return await handleProxy(req, res, 'chat', route);
       if (req.method === 'POST' && native) {
@@ -1141,10 +1161,10 @@ export function createGateway(cfg, deps = {}) {
           : pathname.endsWith('/responses') ? 'responses' : 'chat';
         return await handleProxy(req, res, proto);
       }
-      return gatewayError(res, 404, 'not found');
+      return upstreamError(res, 404, 'not found', 'chat');
     } catch (err) {
       log('gateway error', err.message);
-      if (!res.headersSent) gatewayError(res, 500, err.message); else res.end();
+      if (!res.headersSent) upstreamError(res, 500, err.message, 'chat'); else res.end();
     }
   });
   return { server, state, cfg, stats, diagnostics, purge };

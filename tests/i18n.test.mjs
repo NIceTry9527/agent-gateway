@@ -67,7 +67,7 @@ check('panel: 深色高级感 + 浅色主题 + 关键视觉钩子保留', () => 
   assert.ok(panel.includes('class="topbar"') && panel.includes('class="langbar"'));
   for (const id of ['kpis','pieTokens','pieCost','pieCtx','pieAgent','line','bars','diffLine','reqs','palette','billDlg','confirmDlg','wizardDlg'])
     assert.ok(panel.includes(`id="${id}"`), id);
-  assert.ok(panel.includes('data-preset="saver"') && panel.includes('input[type=checkbox]'));
+  assert.ok(!panel.includes('data-preset') && panel.includes('input[type=checkbox]'));
 });
 
 
