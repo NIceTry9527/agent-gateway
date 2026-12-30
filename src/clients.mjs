@@ -36,3 +36,44 @@ export function softwareStats(records) {
   }
   return groups;
 }
+
+const NAME_KEYS=['x-client-name','x-app-name','x-title','x-client-type','x-agent'];
+export function clientNameOf(headers){
+  for(const k of NAME_KEYS){const v=headers[k];if(v&&typeof v==='string'){const n=v.trim().slice(0,48).replace(/[^\w .\-/]/g,'');if(n)return n;}}
+  const ua=headers['user-agent']||'';
+  const m=ua.match(/^([A-Za-z][\w.-]{1,30})[/ ]/);
+  if(m&&!/^(mozilla|chrome|firefox|safari|edg|node|python|curl|wget)$/i.test(m[1]))return m[1];
+  if(/mozilla\/|chrome\/|edg\//i.test(ua))return 'Browser';
+  return null;
+}
+// Candidate software for manual pick when nothing was detected recently.
+// protocol: wizard entrance to preselect. Examples only; any client that
+// lets the user edit its API base URL works the same way.
+export const CLIENT_CANDIDATES=[
+ {id:'dsh',name:'DeepSeek Harness (DSH)',category:'agent',protocol:'chat'},
+ {id:'codex',name:'Codex',category:'agent',protocol:'chat'},
+ {id:'orca',name:'Orca',category:'agent',protocol:'chat'},
+ {id:'claude-code',name:'Claude Code',category:'agent',protocol:'anthropic'},
+ {id:'gemini-cli',name:'Gemini CLI',category:'agent',protocol:'gemini'},
+ {id:'chatbox',name:'Chatbox / Cherry Studio',category:'chat',protocol:'chat'},
+ {id:'obsidian',name:'Obsidian 写作插件',category:'writing',protocol:'chat'},
+ {id:'immersive',name:'沉浸式翻译',category:'translation',protocol:'chat'},
+ {id:'continue',name:'Continue / Cline (IDE)',category:'ide',protocol:'chat'},
+ {id:'ollama-client',name:'Ollama 客户端',category:'chat',protocol:'ollama'},
+ {id:'browser-ext',name:'浏览器扩展',category:'browser',protocol:'chat'},
+ {id:'other',name:'其他可改地址的软件',category:'unknown',protocol:'chat'},
+];
+// Most recent software actually calling the gateway, newest first.
+// Only bounded metadata already kept on request records is used.
+export function activeClients(records,now=Date.now(),windowMs=30*60*1000){
+  const groups=new Map();
+  for(const r of records){
+    if(!r.software||now-r.at>windowMs)continue;
+    const proto=r.protocol==='responses'?'chat':(r.protocol||'chat').startsWith('ollama')?'ollama':(r.protocol||'chat');
+    const key=(r.client||r.software)+'|'+proto;
+    const g=groups.get(key)??{client:r.client||null,software:r.software,protocol:proto,model:r.model,requests:0,lastAt:0};
+    g.requests++;if(r.at>=g.lastAt){g.lastAt=r.at;g.model=r.model;}
+    groups.set(key,g);
+  }
+  return [...groups.values()].sort((a,b)=>b.lastAt-a.lastAt);
+}

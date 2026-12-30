@@ -482,6 +482,7 @@ color:var(--muted);box-shadow:none;transition:all .3s var(--spring)}
   </div>
   <div class="muted" id="keepaliveInfo"></div>
  </div>
+<div class="card"><div class="k" data-i18n="featHelpTitle">功能说明（搜索）</div><input id="featHelpSearch" style="width:100%;box-sizing:border-box" data-i18n-ph="featHelpSearch" placeholder="搜功能名或关键词…"><div id="featHelpList" class="mini" style="margin-top:8px;line-height:1.7"></div></div>
 <div class="card" id="settingsCard"><div class="k" data-i18n="configPrivacyCleanup">配置 / 隐私 / 清理</div>
  <button id="exportCfg" data-i18n="exportConfig">导出配置（不含密钥）</button>
  <label><span data-i18n="import">导入</span> <input id="importCfg" type="file" accept=".json"></label>
@@ -493,6 +494,7 @@ color:var(--muted);box-shadow:none;transition:all .3s var(--spring)}
 </section>
 
 </div>
+<dialog id="featHelpDlg"><h3 id="featHelpName"></h3><p id="featHelpBody" style="line-height:1.8"></p><button onclick="document.getElementById('featHelpDlg').close()" data-i18n="close">关闭</button></dialog>
 <dialog id="billDlg"><h3 data-i18n="billTitle">费用明细</h3><div id="billBody"></div>
 <p class="muted" data-i18n="billNote">理论费用按配置单价与倍率计算，仅供参考；实际计费规则以服务方说明为准。</p>
 <button onclick="document.getElementById('billDlg').close()" data-i18n="close">关闭</button></dialog>
@@ -502,7 +504,7 @@ color:var(--muted);box-shadow:none;transition:all .3s var(--spring)}
 <p class="muted" data-i18n="auditConfirmNote">确认后密钥与个人信息仍会自动脱敏再发送；取消则不发出。</p>
 <button id="auditYes" class="primary" data-i18n="auditSend">脱敏后发送</button> <button id="auditNo" data-i18n="auditCancel">不发送</button></dialog>
 <dialog id="wizardDlg" aria-labelledby="wizardTitle"><h3 id="wizardTitle" data-i18n="wizard">接入向导</h3>
-<ol><li><span data-i18n="guide1">选择客户端支持的接口</span>
+<div id="wizardAuto" class="mini" style="line-height:1.8"></div><div class="toolbar"><select id="wizardCandidate" aria-label="candidate"></select><button id="wizardCopy" data-i18n="wizardCopy">复制接入配置</button><span id="wizardCopyOut" class="muted"></span></div><ol><li><span data-i18n="guide1">选择客户端支持的接口</span>
  <select id="wizardProtocol" aria-labelledby="wizardTitle"><option value="chat">OpenAI Chat / Responses</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="ollama">Ollama</option></select></li>
  <li><span data-i18n="guide2">将客户端的 baseURL 改为下列地址</span><code id="wizardBase"></code><div class="chart-note" id="wizardPaths"></div></li>
  <li><span data-i18n="guide3">选择已启用的模型名，保存后运行本地自检。</span> <b id="wizardModels"></b></li></ol>
@@ -523,11 +525,12 @@ presetModeRange:'预设档位 / 模式 / 时间范围',presetSaver:'省钱',pres
 mode:'模式',modeManual:'手动确认切换',modeAuto:'自动切换',privacy:'隐私',privacyStrict:'严格',privacyStandard:'标准',privacyDebug:'调试',
 range:'范围',rangeSession:'本次会话',rangeToday:'今日',range7d:'近7天',range30d:'近30天',
 diagnose:'一键诊断',wizard:'接入向导',
-feat_modelList:'模型列表',feat_gemini:'Gemini 入口',feat_ollama:'Ollama 入口',feat_softwareStats:'软件分类统计',feat_localCheck:'向导本地自检',feat_browserCors:'允许已配置的跨域来源',
+feat_modelList:'模型列表',feat_gemini:'Gemini 入口',feat_ollama:'Ollama 入口',feat_softwareStats:'软件分类统计',feat_localCheck:'向导本地自检',feat_browserCors:'允许已配置的跨域来源',help_failover:"模型报错/限流时自动换备用模型重试。｜在模型队列里排好顺序即可。｜开：更稳，可能换模型；关：原样报错。｜默认：开",help_concurrency:"限制同时发往上游的请求数，防限流。｜设置区改全局并发数。｜开：排队更稳；关：不限，可能被限流。｜默认：开",help_metrics:"记录请求量、延迟、缓存率等指标。｜开着面板自动统计。｜开：有数据可看；关：面板多为空。｜默认：开",help_panel:"本机监控面板本身。｜浏览器/桌面快捷方式打开。｜开：可看可调；关：只剩接口转发。｜默认：开",help_prefixAudit:"检查提示词前缀是否稳定，关系到缓存命中。｜自动分析，面板看结果。｜开：给缓存建议；关：不分析。｜默认：开",help_outputLimit:"给输出设长度上限，防超长刷费用。｜设置区填输出上限。｜开：截断超长输出；关：不限。｜默认：关，需要控费再开",help_compression:"上下文太长时分级压缩旧内容。｜自动执行。｜开：省上下文，可能丢细节；关：原文发送。｜默认：关，长对话再开",help_toolTrim:"裁剪过长的工具返回结果。｜自动执行。｜开：省 token，可能丢信息；关：原文。｜默认：关",help_dynamicPostpone:"把动态内容移到提示词末尾，保前缀缓存。｜自动执行。｜开：缓存更稳；关：原顺序。｜默认：关，缓存率低再开",help_toolSort:"工具定义排序固定，保缓存前缀稳定。｜自动执行。｜开：缓存更稳；关：原顺序。｜默认：关",help_cacheAffinity:"给请求加缓存亲和键，尽量命中同一缓存。｜自动执行。｜开：可能提高命中；关：不加。｜默认：关",help_keepalive:"空闲时发小请求保住缓存不失效。｜自动执行，会产生少量费用。｜开：缓存常热；关：省这笔小钱。｜默认：关",help_budget:"日预算闸门，超额拦截请求。｜设置区填日预算金额。｜开：超额停发；关：不限。｜默认：关，怕超支再开",help_notifications:"异常（限流、缓存骤降等）时面板提醒。｜自动。｜开：有提醒；关：静默。｜默认：开",help_charts:"面板趋势图表。｜自动绘制。｜开：看趋势；关：只剩数字。｜默认：开",help_statusline:"给终端状态栏提供一行用量信息。｜在终端配置里调用状态栏脚本。｜开：可读；关：不提供。｜默认：开",help_billing:"按单价算理论费用并与实际对账，仅供参考。｜面板费用页看，单价需自己填准。｜开：有对账；关：不算。｜默认：开",help_suggestions:"根据用量给省钱/提速建议。｜面板费用页看。｜开：有建议；关：不给。｜默认：开",help_quota:"额度剩余与耗尽时间预测。｜面板费用页看，需配额度。｜开：有预测；关：不算。｜默认：开",help_insights:"缓存、延迟、错误等数据洞察。｜面板洞察页看。｜开：有分析；关：不算。｜默认：开",help_promptOptimizer:"本地分析提示词并给优化建议，默认不改原文。｜优化页粘贴或看最近请求。｜开：可用；关：隐藏。｜默认：开",help_splitter:"把大任务拆成子对话并行。｜优化页预览确认后发送。｜开：可用；关：隐藏。｜默认：开",help_modelList:"提供 /v1/models 模型列表接口，软件可自动拉模型。｜客户端填网关地址即可。｜开：可拉列表；关：需手填模型名。｜默认：开",help_gemini:"Gemini 协议入口。｜Gemini 客户端把地址指向网关。｜开：可接入；关：拒绝该协议。｜默认：开",help_ollama:"Ollama 协议入口。｜Ollama 客户端把地址指向网关。｜开：可接入；关：拒绝该协议。｜默认：开",help_softwareStats:"按软件分类统计用量，也是向导自动识别的依据。｜自动，只记类别与软件名。｜开：有分类与自动识别；关：不记。｜默认：开",help_localCheck:"向导里本地自检接入配置，零额度。｜向导点本地自检。｜开：可自检；关：按钮禁用。｜默认：开",help_browserCors:"允许已配置的网页来源跨域调用网关。｜需在配置里写明来源。｜开：白名单网页可用；关：网页不能直连。｜默认：关，需要再开",
+featHelpTitle:'功能说明（搜索）',featHelpSearch:'搜功能名或关键词…',featHelpHint:'点开关旁 ? 看说明',
 softwareTitle:'软件分类',softwareNote:'缓存率按输入量加权；费用仅供参考。',softwareType:'类别',sw_writing:'写作',sw_translation:'翻译',sw_chat:'聊天',sw_ide:'IDE',sw_browser:'浏览器',sw_agent:'Agent',sw_unknown:'未知',
 guide1:'选择客户端支持的接口：',guide2:'将客户端的 baseURL 改为下列地址（自动补版本号时只填根地址）：',guide3:'选用已启用的模型名，保存后可运行本地自检。',
 guideExamples:'写作插件（Obsidian）、翻译工具（沉浸式翻译）、聊天客户端（Chatbox）、IDE 插件（Continue）及浏览器扩展可选自定义 OpenAI 接口；Codex 选 Responses，DSH / Orca 选 Chat。',
-guideLimits:'需支持修改接口地址。浏览器还需本机访问权限或配置允许的来源。请勿把面板令牌填入客户端。',
+guideLimits:'需支持修改接口地址；订阅登录、不能改地址的软件无法接入。浏览器还需本机访问权限或配置允许的来源。请勿把面板令牌填入客户端。',
 mockNote:'仅测试本地模拟链路，不连接供应商，不消耗额度。',mockOff:'本地自检已关闭',mockFail:'本地自检未完成',mockPass:'本地自检通过',
 chartTokens:'Token 构成',chartCostByModel:'费用按模型',chartContext:'上下文构成',chartByAgent:'请求按 Agent',
 chartLines:'缓存% / TTFT / 上下文% / 费用累计',chartBars:'每日 Token 与费用 / 每模型请求次数',
@@ -577,7 +580,7 @@ billTier:'服务档位',billRatio:'倍率',billOriginal:'原始',billTheoretical
 billActual:'上游扣费',billDiff:'差额',billNone:'该请求无费用明细（未配置单价或对账功能关闭）',
 noEvents:'无',
 confirmText:'{from} 失败（{trigger}），切到 {to}？{note}',
-wizardDetected:'检测到客户端目录：{names}',wizardNone:'未检测到已知 Agent 目录，不影响手动接入。',wizardNoModel:'暂无启用的模型，仍可运行本地自检。',
+wizardCopy:'复制接入配置',wizardCopied:'已复制',wizardAuto:'已自动选中正在调用模型的软件：{name}（{cat}，最近 {mins} 分钟内 {n} 次请求，模型 {model}）。下方地址与协议已按它填好，复制配置到该软件即可。',wizardAutoNone:'还没检测到正在调用模型的软件。先在下方选一个候选软件，按地址填好并发一条请求，回来重开向导就会自动选中它。订阅登录、不能改接口地址的软件无法接入。',wizardDetected:'检测到客户端目录：{names}',wizardNone:'未检测到已知 Agent 目录，不影响手动接入。',wizardNoModel:'暂无启用的模型，仍可运行本地自检。',
 importDiff:'导入差异:\n{paths}\n确认应用？',purgeConfirm:'清除全部本地缓存、日志、调试记录和凭据引用？',purged:'已清理: {report}',
 cmdDiagnose:'一键诊断',cmdWizard:'接入向导',cmdPresetSaver:'省钱预设',cmdPresetBalanced:'均衡预设',cmdPresetSpeed:'极速预设',
 cmdExportConfig:'导出配置',cmdExportRequests:'导出请求明细',cmdPurge:'一键清理 purge',cmdRefresh:'刷新',
@@ -623,7 +626,8 @@ presetModeRange:'Preset / Mode / Time range',presetSaver:'Saver',presetBalanced:
 mode:'Mode',modeManual:'Confirm switch manually',modeAuto:'Switch automatically',privacy:'Privacy',privacyStrict:'Strict',privacyStandard:'Standard',privacyDebug:'Debug',
 range:'Range',rangeSession:'This session',rangeToday:'Today',range7d:'Last 7 days',range30d:'Last 30 days',
 diagnose:'Diagnose',wizard:'Connection guide',
-feat_modelList:'Model list',feat_gemini:'Gemini input',feat_ollama:'Ollama input',feat_softwareStats:'Usage by software',feat_localCheck:'Local wizard check',feat_browserCors:'Allow configured web origins',
+feat_modelList:'Model list',feat_gemini:'Gemini input',feat_ollama:'Ollama input',feat_softwareStats:'Usage by software',feat_localCheck:'Local wizard check',feat_browserCors:'Allow configured web origins',help_failover:"Retries on a backup model when one fails or is rate-limited. | Order models in the queue. | On: steadier, may switch model; off: errors pass through. | Default: on",help_concurrency:"Caps parallel upstream requests to avoid rate limits. | Set the global limit in Settings. | On: queued and steadier; off: unlimited. | Default: on",help_metrics:"Records volume, latency and cache metrics. | Just leave it on; the panel fills in. | On: data visible; off: mostly empty. | Default: on",help_panel:"This local dashboard. | Open via browser or desktop shortcut. | On: view and adjust; off: proxy only. | Default: on",help_prefixAudit:"Checks prompt-prefix stability for cache hits. | Automatic; see results in panel. | On: cache hints; off: no analysis. | Default: on",help_outputLimit:"Caps output length to control cost. | Set the cap in Settings. | On: truncates long output; off: unlimited. | Default: off, enable to cap cost",help_compression:"Tiered compression of old context when too long. | Automatic. | On: saves context, may lose detail; off: verbatim. | Default: off, enable for long chats",help_toolTrim:"Trims oversized tool results. | Automatic. | On: saves tokens, may drop info; off: verbatim. | Default: off",help_dynamicPostpone:"Moves dynamic content last to protect prefix cache. | Automatic. | On: steadier cache; off: original order. | Default: off, enable if cache rate is low",help_toolSort:"Sorts tool definitions for a stable cache prefix. | Automatic. | On: steadier cache; off: original order. | Default: off",help_cacheAffinity:"Adds a cache-affinity key to reuse the same cache. | Automatic. | On: may raise hits; off: none. | Default: off",help_keepalive:"Sends small pings to keep cache warm; costs a little. | Automatic. | On: cache stays warm; off: saves the pings. | Default: off",help_budget:"Daily budget gate; blocks requests past the limit. | Set the daily amount in Settings. | On: stops overspend; off: unlimited. | Default: off, enable to guard spend",help_notifications:"Panel alerts on anomalies like rate limits or cache drops. | Automatic. | On: alerts; off: silent. | Default: on",help_charts:"Trend charts in the panel. | Automatic. | On: trends visible; off: numbers only. | Default: on",help_statusline:"One-line usage for terminal status bars. | Call the statusline script from your terminal config. | On: available; off: none. | Default: on",help_billing:"Theoretical cost vs actual, for reference only. | See Billing tab; enter real prices. | On: reconciliation; off: none. | Default: on",help_suggestions:"Usage-based saving/speed suggestions. | See Billing tab. | On: suggestions; off: none. | Default: on",help_quota:"Remaining quota and exhaustion forecast. | See Billing tab; configure quota first. | On: forecast; off: none. | Default: on",help_insights:"Insights on cache, latency and errors. | See Insights tab. | On: analysis; off: none. | Default: on",help_promptOptimizer:"Local prompt analysis with suggestions; never rewrites by default. | Paste text or view last request in Optimize tab. | On: available; off: hidden. | Default: on",help_splitter:"Splits big tasks into parallel sub-chats. | Preview and confirm in Optimize tab. | On: available; off: hidden. | Default: on",help_modelList:"Serves /v1/models so apps can list models. | Point the app at the gateway. | On: auto list; off: type model names. | Default: on",help_gemini:"Gemini protocol entrance. | Point Gemini clients at the gateway. | On: accepted; off: rejected. | Default: on",help_ollama:"Ollama protocol entrance. | Point Ollama clients at the gateway. | On: accepted; off: rejected. | Default: on",help_softwareStats:"Usage by software; also powers wizard auto-detection. | Automatic; stores category and app name only. | On: stats and detection; off: neither. | Default: on",help_localCheck:"Local wizard self-check, zero quota. | Click it in the wizard. | On: available; off: disabled. | Default: on",help_browserCors:"Allows configured web origins to call the gateway. | List origins in config. | On: allowlisted sites work; off: no direct web calls. | Default: off, enable only if needed",
+featHelpTitle:'Feature guide (search)',featHelpSearch:'Search features…',featHelpHint:'Tap ? beside a switch',
 softwareTitle:'Usage by software',softwareNote:'Cache rate weighted by input tokens. Costs for reference only.',softwareType:'Category',sw_writing:'Writing',sw_translation:'Translation',sw_chat:'Chat',sw_ide:'IDE',sw_browser:'Browser',sw_agent:'Agent',sw_unknown:'Unknown',
 guide1:'Select the API supported by your client: ',guide2:'Set the client baseURL below. Use the root only if it appends the version:',guide3:'Choose an enabled model name, save, then run the local check. ',
 guideExamples:'Use custom OpenAI mode in writing plugins (Obsidian), translation tools (Immersive Translate), chat clients (Chatbox), IDE plugins (Continue) or browser extensions. Choose Responses for Codex or Chat for DSH / Orca.',
@@ -677,7 +681,7 @@ billTier:'Tier',billRatio:'Ratio',billOriginal:'Original',billTheoretical:'Theor
 billActual:'Upstream charge',billDiff:'Difference',billNone:'No cost detail for this request (no unit price configured, or billing is off)',
 noEvents:'None',
 confirmText:'{from} failed ({trigger}). Switch to {to}? {note}',
-wizardDetected:'Client directories found: {names}',wizardNone:'No known agent directory found. Manual setup still works.',wizardNoModel:'No enabled models. The local check still works.',
+wizardCopy:'Copy connection config',wizardCopied:'Copied',wizardAuto:'Auto-selected the app now calling models: {name} ({cat}, {n} requests in the last {mins} min, model {model}). Address and protocol below are filled for it; copy the config into that app.',wizardAutoNone:'No app calling models detected yet. Pick a candidate below, fill in the address, send one request, then reopen the wizard and it will auto-select it. Subscription-login apps that cannot change their API address cannot connect.',wizardDetected:'Client directories found: {names}',wizardNone:'No known agent directory found. Manual setup still works.',wizardNoModel:'No enabled models. The local check still works.',
 importDiff:'Import changes:\n{paths}\nApply?',purgeConfirm:'Clear all local cache, logs, debug records and credential references?',purged:'Purged: {report}',
 cmdDiagnose:'Diagnose',cmdWizard:'Connection guide',cmdPresetSaver:'Saver preset',cmdPresetBalanced:'Balanced preset',cmdPresetSpeed:'Speed preset',
 cmdExportConfig:'Export config',cmdExportRequests:'Export requests',cmdPurge:'Purge local data',cmdRefresh:'Refresh',
@@ -1072,8 +1076,11 @@ async function refresh(){S=await(await api('/__panel/api/stats?range='+$('range'
   el.ondragover=e=>e.preventDefault();
   el.ondrop=()=>{const order=S.models.map(m=>m.name);order.splice(order.indexOf(dragName),1);
    order.splice(order.indexOf(el.dataset.model),0,dragName);post('/__panel/api/models/order',{order}).then(refresh)};});
- $('features').innerHTML=Object.entries(S.features).filter(([k])=>k!=='audit').map(([k,v])=>`<label><input type="checkbox" data-feat="${k}" ${v?'checked':''}>${I18N[lang]['feat_'+k]||k}</label>`).join('');
+ $('features').innerHTML=Object.entries(S.features).filter(([k])=>k!=='audit').map(([k,v])=>`<label title="${(I18N[lang]['help_'+k]||'').replace(/"/g,'&quot;')}"><input type="checkbox" data-feat="${k}" ${v?'checked':''}>${I18N[lang]['feat_'+k]||k}<button type="button" data-feat-help="${k}" aria-label="?">?</button></label>`).join('');
  $('features').querySelectorAll('[data-feat]').forEach(el=>el.onchange=()=>post('/__panel/api/config',{features:{[el.dataset.feat]:el.checked}}).then(refresh));
+ $('features').querySelectorAll('[data-feat-help]').forEach(el=>el.onclick=e=>{e.preventDefault();const k=el.dataset.featHelp;
+  $('featHelpName').textContent=I18N[lang]['feat_'+k]||k;$('featHelpBody').textContent=I18N[lang]['help_'+k]||'';$('featHelpDlg').showModal()});
+ renderFeatHelp();
  $('concGlobal').value=S.concurrency.global;$('maxOut').value=S.limits.maxOutputTokens;$('dailyBudget').value=S.budget.dailyLimit||'';
  $('keepaliveInfo').textContent=S.keepaliveActive.length?t('keepaliveActive',{names:S.keepaliveActive.join(',')}):'';
  $('privacyCats').innerHTML=t('privacyCategories')+Object.entries(S.privacyCategories).map(([k,v])=>
@@ -1120,6 +1127,10 @@ async function refresh(){S=await(await api('/__panel/api/stats?range='+$('range'
   $('confirmText').textContent=t('confirmText',{from:pending.from,trigger:pending.trigger,to:pending.to,note:(lang==='en'?(pending.noteEn||pending.note):pending.note)||''});
   $('confirmDlg').showModal();}
 }
+function renderFeatHelp(){const q=($('featHelpSearch')?.value||'').trim().toLowerCase();if(!S)return;
+ $('featHelpList').innerHTML=Object.keys(S.features).filter(k=>k!=='audit').filter(k=>!q||((I18N[lang]['feat_'+k]||k)+' '+(I18N[lang]['help_'+k]||'')).toLowerCase().includes(q))
+  .map(k=>`<div><b>${I18N[lang]['feat_'+k]||k}</b> — ${I18N[lang]['help_'+k]||''}</div>`).join('')}
+$('featHelpSearch').oninput=renderFeatHelp;
 $('confirmYes').onclick=()=>{post('/__panel/api/confirm',{id:confirmId,approve:true});$('confirmDlg').close();confirmId=null;setTimeout(refresh,300)};
 $('confirmNo').onclick=()=>{post('/__panel/api/confirm',{id:confirmId,approve:false});$('confirmDlg').close();confirmId=null;setTimeout(refresh,300)};
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>post('/__panel/api/preset',{name:b.dataset.preset}).then(refresh));
@@ -1134,14 +1145,29 @@ function guideAddress(){const kind=$('wizardProtocol').value;
  $('wizardBase').textContent=location.origin+(kind==='chat'?'/v1':'');
  $('wizardPaths').textContent={chat:'/v1/chat/completions · /v1/responses'+(S?.features.modelList?' · /v1/models':''),anthropic:'/v1/messages',gemini:'/v1beta/models/{model}:generateContent · :streamGenerateContent',ollama:'/api/chat · /api/generate'}[kind]}
 $('wizardProtocol').onchange=guideAddress;
-$('wizardBtn').onclick=async()=>{const w=await post('/__panel/api/wizard',{});
+let wizardPick=null;
+function wizardApplyPick(pick){wizardPick=pick;if(!pick)return;
+ const proto=['chat','anthropic','gemini','ollama'].includes(pick.protocol)?pick.protocol:'chat';
+ if(S?.features?.[proto]!==false)$('wizardProtocol').value=proto;guideAddress();
+ if(pick.model)$('wizardModels').textContent=pick.model}
+async function openWizard(){const w=await post('/__panel/api/wizard',{});await refresh();
+ const act=S?.activeClients||[];const cands=S?.clientCandidates||[];
+ $('wizardCandidate').innerHTML=cands.map(c=>`<option value="${c.id}">${c.name} · ${I18N[lang]['sw_'+c.category]||c.category}</option>`).join('');
+ if(act.length){const a=act[0];wizardApplyPick(a);
+  $('wizardAuto').textContent=t('wizardAuto',{name:a.client||I18N[lang]['sw_'+a.software]||a.software,cat:I18N[lang]['sw_'+a.software]||a.software,mins:Math.max(1,Math.round((Date.now()-a.lastAt)/60000)),n:a.requests,model:a.model||'—'})}
+ else{wizardPick=null;$('wizardAuto').textContent=t('wizardAutoNone')}
+ $('wizardCandidate').onchange=()=>{const c=cands.find(x=>x.id===$('wizardCandidate').value);if(c)wizardApplyPick({protocol:c.protocol,model:S?.models.find(m=>m.enabled)?.name})};
  for(const opt of $('wizardProtocol').options)opt.disabled=S?.features?.[opt.value]===false;
  if($('wizardProtocol').selectedOptions[0].disabled)$('wizardProtocol').value='chat';
  guideAddress();$('wizardModels').textContent=S?.models.filter(m=>m.enabled).map(m=>m.name).join(', ')||t('wizardNoModel');
  $('wizardTest').disabled=!S?.features.localCheck;$('wizardResult').textContent=$('wizardTest').disabled?t('mockOff'):'';
  const names=Object.entries(w.detected).filter(([,v])=>v).map(([k])=>k).join(', ');
  $('wizardBody').textContent=names?t('wizardDetected',{names}):t('wizardNone');
- $('wizardDlg').showModal()};
+ $('wizardDlg').showModal()}
+$('wizardBtn').onclick=openWizard;
+const swb=$('settingsWizardBtn');if(swb)swb.onclick=openWizard;
+$('wizardCopy').onclick=async()=>{const cfg={baseURL:$('wizardBase').textContent,protocol:$('wizardProtocol').value,model:wizardPick?.model||S?.models.find(m=>m.enabled)?.name||''};
+ try{await navigator.clipboard.writeText(JSON.stringify(cfg,null,2));$('wizardCopyOut').textContent=t('wizardCopied')}catch{$('wizardCopyOut').textContent=JSON.stringify(cfg)}};
 document.querySelectorAll('[data-wpreset]').forEach(b=>b.onclick=()=>post('/__panel/api/wizard',{preset:b.dataset.wpreset}).then(refresh));
 $('wizardTest').onclick=async()=>{const out=$('wizardResult');out.textContent=t('probing');$('wizardTest').disabled=true;
  try{const {test}=await post('/__panel/api/wizard',{test:true});

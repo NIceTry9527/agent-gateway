@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { redact, log } from './redact.mjs';
 import { convertRequest, normalizeResponse, renderResponse, StreamTranslator } from './convert.mjs';
 import { entrance, modelList, clientRequest, clientReply, clientError, writeClient } from './entrances.mjs';
-import { softwareOf, softwareStats } from './clients.mjs';
+import { softwareOf, softwareStats, clientNameOf, activeClients, CLIENT_CANDIDATES } from './clients.mjs';
 import { localCheck } from './local-check.mjs';
 import { PRESETS, applyPreset, applyLimits, sortTools, dynamicContent, postponeDynamic,
   trimToolResults, compress, cacheDropReason, budgetDecision, estimateTokens, contextComposition } from './policy.mjs';
@@ -397,6 +397,7 @@ export function createGateway(cfg) {
     conv.agent = agent; conv.archived = false;
     const orcaSession = detectOrcaSession(req, body);
     const software = cfg.features.softwareStats ? softwareOf(req.headers, !!orcaSession) : null;
+    const clientName = software ? clientNameOf(req.headers) : null;
     if (orcaSession) conv.orca = orcaSession;
     const idleMs = conv.lastAt ? Date.now() - conv.lastAt : 0;
     let prefixChanged = false;
@@ -696,7 +697,7 @@ export function createGateway(cfg) {
           conv.requests++; conv.lastAt = Date.now();
           if (usage) { conv.input += usage.input; conv.cached += usage.cached; conv.output += usage.output; conv.cost += cost; }
           const record = { at: started, conversation: convId, agent, model: model.name, protocol: route?.kind || inProto,
-            ...(software ? { software } : {}),
+            ...(software ? { software, ...(clientName ? { client: clientName } : {}) } : {}),
             status, ttftMs, durationMs, queueMs, waterfall: waterfall({ queueMs, ttftMs, durationMs }), auditHits: auditResult?.hits.length || 0,
             tps: usage?.output && durationMs > ttftMs ? +(usage.output / ((durationMs - ttftMs) / 1000)).toFixed(1) : null,
             input: usage?.input ?? null, cached: usage?.cached ?? null, output: usage?.output ?? null,
@@ -767,8 +768,10 @@ export function createGateway(cfg) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.7.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.7.1', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
+      activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
+      clientCandidates: CLIENT_CANDIDATES,
       mode: cfg.mode, preset: cfg.preset, privacy: cfg.privacy,
       debugUntil: cfg.privacy === 'debug' ? state.debugUntil : null,
       features: cfg.features, concurrency: cfg.concurrency, limits: cfg.limits, budget: cfg.budget,

@@ -1,5 +1,15 @@
 # Changelog / 更新日志
 
+## v0.7.1 — 2026-12-30
+
+- 功能开关说明：28 个开关各有中英双语说明（有什么用、怎么用、开/关影响、默认建议），点开关旁 ? 或悬停查看，设置区有可搜索功能说明列表
+- 接入向导自动选择：自动选中最近 30 分钟正在调用模型的软件（按请求软件名/分类/协议识别），地址与协议自动填好，一键复制接入配置；检测不到时列候选软件手动选，并说明先发一条请求被识别；订阅登录/不能改地址的软件仍无法接入，明示
+- 232 项自动化测试通过
+
+- Feature-switch guide: bilingual help for all 28 switches (what it does, how to use, on/off effect, default), via ? button or hover, plus a searchable guide in Settings
+- Wizard auto-select: picks the app that called models in the last 30 minutes, prefills address and protocol, one-click copy of the connection config; manual candidates when nothing is detected; subscription-login apps that cannot change their API address still cannot connect
+- 232 automated tests passed
+
 ## v0.7.0 — 2026-12-30
 
 - 面板分区：监控墙一屏看完关键指标，费用对账/数据洞察/审计预检/优化与拆分/设置改为页签分区，点开才展开，记住上次选择；双视图、白/黑底、双语保留
