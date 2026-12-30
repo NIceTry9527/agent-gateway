@@ -14,8 +14,8 @@
     "start": "node --max-old-space-size=128 src/gateway.mjs",
     "launch": "node src/launch.mjs",
     "statusline": "node src/statusline.mjs",
-    "test": "node tests/test.mjs && node tests/full.test.mjs && node tests/billing.test.mjs && node tests/i18n.test.mjs && node tests/insights-audit.test.mjs && node tests/prompt-optimizer.test.mjs && node tests/splitter.test.mjs && node tests/optimizer-splitter.test.mjs && node tests/orca-split-rules.test.mjs && node tests/compat.test.mjs && node tests/panel-token.test.mjs && node tests/launcher.test.mjs && node tests/panel-sections.test.mjs && node tests/feature-help-wizard.test.mjs && node tests/discover-connect.test.mjs && node tests/connect-first.test.mjs && node tests/transparency.test.mjs && node tests/panel-groups.test.mjs && node tests/connect-fold-dsh.test.mjs && node tests/connect-classify.test.mjs && node tests/connect-feedback-scroll.test.mjs && node tests/full-flow.test.mjs && node tests/dsh-real-config.test.mjs && node tests/dsh-profiles-cap.test.mjs"
+    "test": "node tests/test.mjs && node tests/full.test.mjs && node tests/billing.test.mjs && node tests/i18n.test.mjs && node tests/insights-audit.test.mjs && node tests/prompt-optimizer.test.mjs && node tests/splitter.test.mjs && node tests/optimizer-splitter.test.mjs && node tests/orca-split-rules.test.mjs && node tests/compat.test.mjs && node tests/panel-token.test.mjs && node tests/launcher.test.mjs && node tests/panel-sections.test.mjs && node tests/feature-help-wizard.test.mjs && node tests/discover-connect.test.mjs && node tests/connect-first.test.mjs && node tests/transparency.test.mjs && node tests/panel-groups.test.mjs && node tests/connect-fold-dsh.test.mjs && node tests/connect-classify.test.mjs && node tests/connect-feedback-scroll.test.mjs && node tests/full-flow.test.mjs && node tests/dsh-real-config.test.mjs && node tests/dsh-profiles-cap.test.mjs && node tests/restore-upstream.test.mjs"
   },
   "type": "module",
-  "version": "0.8.9"
+  "version": "0.8.10"
 }

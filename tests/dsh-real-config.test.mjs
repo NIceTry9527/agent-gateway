@@ -1,4 +1,4 @@
-// v0.8.9 real-device fixes: DSH provider config lives in
+// v0.8.10 real-device fixes: DSH provider config lives in
 // ~/.dsh-beta/profiles/{app,acp}/cordis.patch.yml (plus settings.*),
 // which the filename filter used to drop (profiles 0 on the real PC),
 // and auto-select followed Codex (readable profiles / fresh index)
@@ -175,11 +175,11 @@ check('readAppProfiles 直读: cordis.yml 与 settings.yml 覆盖', () => {
   assert.equal(acp.model, 'acp-model');
 });
 
-check('版本 0.8.9', () => {
+check('版本 0.8.10', () => {
   const c = structuredClone(defaultConfig);
-  assert.equal(createGateway(c).stats().version, '0.8.9');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.8.9');
-  assert.ok(fs.readFileSync(path.join(ROOT, 'src/statusline.mjs'), 'utf8').includes("version: '0.8.9'"));
+  assert.equal(createGateway(c).stats().version, '0.8.10');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.8.10');
+  assert.ok(fs.readFileSync(path.join(ROOT, 'src/statusline.mjs'), 'utf8').includes("version: '0.8.10'"));
 });
 
 console.log(`\n${passed} dsh-real-config tests passed`);

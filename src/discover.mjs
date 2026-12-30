@@ -700,6 +700,8 @@ export function upsertUpstreamModel(cfg, upstream) {
   // the first app's upstream protocol and force it through conversion.
   const protocol = upstream.protocol || 'chat';
   let m = cfg.models.find(x => x.name === upstream.name && (x.protocol || 'chat') === protocol);
+  const added = !m;
+  const previous = m ? { ...m } : null; // snapshot so restore can undo exactly
   if (!m) { m = { name: upstream.name }; cfg.models.push(m); }
   m.upstreamModel = upstream.upstreamModel || upstream.name;
   m.protocol = upstream.protocol || 'chat';
@@ -707,7 +709,8 @@ export function upsertUpstreamModel(cfg, upstream) {
   m.enabled = true;
   if (upstream.provider) m.provider = upstream.provider;
   if (upstream.sourceApp) m.sourceApp = upstream.sourceApp;
-  return { ok: true, model: { name: m.name, upstreamModel: m.upstreamModel, protocol: m.protocol, baseUrl: m.baseUrl } };
+  return { ok: true, added, previous,
+    model: { name: m.name, upstreamModel: m.upstreamModel, protocol: m.protocol, baseUrl: m.baseUrl } };
 }
 export function applyConnectPlan(cfg, plan) {
   if (!plan?.ok) return { ok: false, error: plan?.error || 'invalid plan' };
@@ -727,7 +730,8 @@ export function applyConnectPlan(cfg, plan) {
     protocol: plan.protocol, conversation: plan.conversation,
     file: plan.change.file, format: plan.change.format, field: plan.change.field,
     fieldPath: plan.change.fieldPath, occurrence: plan.change.occurrence || 0,
-    originalBaseUrl: plan.change.from, gatewayBaseUrl: plan.change.to };
+    originalBaseUrl: plan.change.from, gatewayBaseUrl: plan.change.to,
+    upstreamAdded: up.added === true, upstreamPrevious: up.previous || null };
   cfg.connections = cfg.connections.filter(c => !(c.appId === record.appId && c.file === record.file
     && c.field === record.field && (c.occurrence || 0) === record.occurrence));
   cfg.connections.push(record);
@@ -742,8 +746,19 @@ export function restoreConnection(cfg, connectionId) {
     if (!w.ok) return w;
   }
   cfg.connections = cfg.connections.filter(c => c.id !== connectionId);
+  // Undo the gateway-side upstream change too, unless another live
+  // connection still routes through the same model + protocol.
+  const stillUsed = cfg.connections.some(c => c.model === record.model
+    && (c.protocol || 'chat') === (record.protocol || 'chat'));
+  let upstreamRemoved = false;
+  if (!stillUsed && Array.isArray(cfg.models)) {
+    const idx = cfg.models.findIndex(x => x.name === record.model
+      && (x.protocol || 'chat') === (record.protocol || 'chat'));
+    if (idx >= 0 && record.upstreamAdded) { cfg.models.splice(idx, 1); upstreamRemoved = true; }
+    else if (idx >= 0 && record.upstreamPrevious) cfg.models[idx] = { ...record.upstreamPrevious };
+  }
   return { ok: true, restored: { appId: record.appId, file: record.file, field: record.field,
-    value: record.originalBaseUrl, manual: record.kind !== 'auto' } };
+    value: record.originalBaseUrl, manual: record.kind !== 'auto', upstreamRemoved } };
 }
 
 // Classify a live gateway conversation to a known app so the panel never

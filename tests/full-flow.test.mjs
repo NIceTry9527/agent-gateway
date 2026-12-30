@@ -1,4 +1,4 @@
-// v0.8.9 full-flow end-to-end test: connect -> monitor -> billing ->
+// v0.8.10 full-flow end-to-end test: connect -> monitor -> billing ->
 // insights -> audit -> optimizer/splitter -> feature toggles -> restore,
 // in one continuous scenario.
 //
@@ -144,10 +144,10 @@ const groupWizardActive = (discovery) => {
 
 try {
   // ===== Phase A: panel locked, discovery, grouping, connect =====
-  await check('版本 0.8.9: package / stats / statusline 同步', async () => {
-    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.8.9');
-    assert.equal((await stats()).version, '0.8.9');
-    assert.ok(fs.readFileSync(path.join(ROOT, 'src/statusline.mjs'), 'utf8').includes("version: '0.8.9'"));
+  await check('版本 0.8.10: package / stats / statusline 同步', async () => {
+    assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.8.10');
+    assert.equal((await stats()).version, '0.8.10');
+    assert.ok(fs.readFileSync(path.join(ROOT, 'src/statusline.mjs'), 'utf8').includes("version: '0.8.10'"));
   });
 
   await check('未接入锁定: stats.connected=false, 数据页签 disabled + 锁定提示', async () => {

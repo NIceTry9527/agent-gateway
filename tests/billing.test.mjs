@@ -121,7 +121,7 @@ check('RPM/TPM 统计与每模型上限', () => {
   });
   check('stats 含对账/额度/RPM/建议区块', () => {
     const s = stats();
-    assert.equal(s.version, '0.8.9');
+    assert.equal(s.version, '0.8.10');
     assert.equal(s.billing.deviation.samples, 1);
     assert.equal(s.billing.rpm.rpm, 1);
     assert.equal(s.billing.rpm.byModel.m1.limit, 60);

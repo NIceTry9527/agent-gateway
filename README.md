@@ -80,7 +80,7 @@ Idle RSS measured ~65MB, heap ~8.6MB. The <50MB target is not met: an empty Node
 ## Tests
 
 ```bash
-npm test   # 394 tests, mock upstreams, zero real quota
+npm test   # 397 tests, mock upstreams, zero real quota
 ```
 
 Covers pass-through fidelity, three-protocol conversion (tools + streaming), failover/circuit/manual confirm, concurrency queue, output cap continuation, budget, compression/trim/dynamic-postpone, cache-drop attribution, diagnostics/wizard, transparency (no proxy headers, byte-for-byte body, upstream-shaped errors), config import/export, privacy tiers/purge/credentials, multi-conversation/status-line MCP, redaction, billing reconciliation (ratio pricing, deviation, suggestions, quota/forecast, RPM), plus a 78-test full-flow scenario (connect DSH+Codex against a mock Ant MaaS upstream through monitor/billing/insights/audit-mock/optimizer/splitter/all 28 switches/restore). See TEST-REPORT.md.

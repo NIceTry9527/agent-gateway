@@ -1,5 +1,13 @@
 # Changelog / 更新日志
 
+## v0.8.10 — 2026-12-30
+
+- 真机全流程实测发现：确认接入 DSH 后一键还原，软件配置字节一致还原，但接入时自动加进网关的上游条目（原第三方）还原后仍残留。现接入时记录上游是新增还是覆盖已有，还原时同步撤销：新增的删除（无其他接入在用同一模型+协议时）、覆盖的恢复原值
+- 397 项自动化测试通过（原 394 不回归 + 新增还原撤销上游 3 项）
+
+- Found in the real-device full run: after confirm-connecting DSH and one-click restore, the app config restored byte-identical but the upstream entry auto-added at connect time stayed behind. Connect now records whether the upstream was newly added or overwrote an existing one, and restore undoes it too: added entries are removed (unless another live connection uses the same model + protocol), overwritten ones revert to their previous values
+- 397 automated tests passed (previous 394 unchanged + 3 new restore-undoes-upstream tests)
+
 ## v0.8.9 — 2026-12-30
 
 - 修真机 DSH profiles 爆炸（2916 个）：此前递归扫整个 `~/.dsh-beta`，backups/历史副本/插件目录里的每份 cordis 副本都被重复解析，跨文件同供应商也不去重。现 DSH 只读当前 `profiles/{app,acp}/` 下的主配置（`cordis.patch.yml`、`cordis.yml`、`settings.*`、`config.*`、`providers.*`，不递归），跳过 backups/history/archive/snapshot 目录与 `*.bak`/`*.backup` 等备份文件（所有软件一致），`.dsh` 与 `.dsh-beta` 同一文件按真实路径去重
