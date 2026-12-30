@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import http from 'node:http';
 import { classifyShortTask, detectSplitMode, splitPreview, checkScope } from '../src/splitter.mjs';
 import { detectOrcaSession, parseOrcaDivision, mapSubtasksToOrca, toOrcaBundle, orcaView } from '../src/orca.mjs';
-import { createGateway, defaultConfig, agentOf, conversationId } from '../src/gateway.mjs';
+import { createGateway, defaultConfig, agentOf, conversationId, fetch } from './loopback.mjs';
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log('✔', name); };
@@ -153,7 +153,7 @@ await acheck('gateway: Orca 会话按工作区/标签抓取, stats 分工视图'
   await post('/v1/chat/completions', { model: 'mock', messages: [{ role: 'user', content: '汇总进度' }] },
     { 'x-orca-workspace': 'RUST STUDIO ONE', 'x-orca-session': encodeURIComponent('经理肥鱼'), 'x-orca-role': encodeURIComponent('经理') });
   const s = await (await fetch(`http://127.0.0.1:${port}/__panel/api/stats`)).json();
-  assert.equal(s.version, '0.5.1');
+  assert.equal(s.version, '0.6.0');
   assert.equal(s.orca.workspaces.length, 1);
   assert.equal(s.orca.workspaces[0].workspace, 'RUST STUDIO ONE');
   assert.equal(s.orca.workspaces[0].manager.name, '经理肥鱼');

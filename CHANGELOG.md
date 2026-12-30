@@ -1,5 +1,25 @@
 # Changelog / 更新日志
 
+## v0.6.0 — 2026-12-30
+
+### English
+- General text-generation compatibility, not just agents: any software that can point its base URL at the gateway can use it (writing, translation, chat clients, IDE plugins, browser extensions). OpenAI-compatible entrance hardened: `/v1/models` list and single-model lookup, streaming and non-streaming, parameter pass-through, function calling, JSON mode, image parts, unknown fields tolerated.
+- Gemini entrance: `POST /v1beta/models/{model}:generateContent` and `:streamGenerateContent` (SSE with `alt=sse`, otherwise a JSON array stream), system instruction, generation config, function declarations/calls/responses, inline images, JSON response format, usage metadata, Gemini-shaped errors.
+- Ollama entrance: `POST /api/chat` and `POST /api/generate`, streaming NDJSON by default (`stream:false` for one JSON object), options/format/tools/images, done reason and eval counts, Ollama-shaped errors.
+- Software classification stats: requests are grouped by client category (writing / translation / chat / IDE / browser / agent / unknown) from client headers or user-agent, shown in both panel views with request count, cost and cache rate. Classification is a display hint only; unrecognised clients still work.
+- Setup wizard local check: one-click loopback self-check with a built-in mock upstream (models list, Chat, Responses, Anthropic, Gemini, Ollama chat/generate) — zero quota, never inherits configured models or credentials. Browser CORS is off by default and only for explicitly configured origins.
+- Limits, stated plainly: subscription logins and software that cannot change its API base URL cannot be routed through the gateway.
+- 182 automated tests in `npm test` (25 new compatibility tests; pre-send audit fixtures are excluded from the default run and only run with an explicit flag). Audit remains off by default; audit rules unchanged.
+
+### 中文
+- 通用文字输出兼容，不仅仅是 agent：凡是能改 base URL 的软件都能指向网关使用（写作、翻译、聊天客户端、IDE 插件、浏览器扩展）。OpenAI 兼容入口补齐：`/v1/models` 列表与单模型查询、流式/非流式、参数透传、function calling、JSON mode、图片输入、未知字段容错。
+- Gemini 入口：`POST /v1beta/models/{model}:generateContent` 与 `:streamGenerateContent`（`alt=sse` 为 SSE，否则 JSON 数组流），含 system instruction、generation config、函数声明/调用/响应、内联图片、JSON 响应格式、usage 元数据与 Gemini 格式错误。
+- Ollama 入口：`POST /api/chat` 与 `POST /api/generate`，默认 NDJSON 流式（`stream:false` 返回单个 JSON），含 options/format/工具/图片、done 原因与 eval 计数、Ollama 格式错误。
+- 软件分类统计：按客户端请求头/User-Agent 分写作/翻译/聊天/IDE/浏览器/Agent/未知，面板双视图显示请求数、费用与缓存率；分类只是展示提示，识别不到不影响使用。
+- 接入向导本地自检：一键 loopback 自检，内置 mock 上游（模型列表、Chat、Responses、Anthropic、Gemini、Ollama chat/generate），零额度，不继承已配置模型与凭据。浏览器 CORS 默认关闭，仅对显式配置的来源开启。
+- 限制如实说明：订阅登录、不能改接口地址的软件无法经网关接入。
+- `npm test` 自动化测试 182 项（新增兼容测试 25 项；审计预检样本默认不跑，需显式开关才运行）。审计仍默认关闭，审计规则未改。
+
 ## v0.5.1 — 2026-12-30
 
 ### English

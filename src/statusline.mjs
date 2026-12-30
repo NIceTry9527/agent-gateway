@@ -5,10 +5,15 @@
 // this file; enable Custom status line in /experimental, pick it in /statusline.
 import readline from 'node:readline';
 
-const gateway = process.env.AGENT_GATEWAY_URL || 'http://127.0.0.1:57321';
+const gateway = process.env.AGENT_GATEWAY_URL || 'http://127.0.0.1:57322';
 async function statusLine() {
   try {
-    const r = await fetch(gateway + '/__panel/api/statusline');
+    const token = process.env.AGENT_GATEWAY_PANEL_TOKEN;
+    const local = new URL(gateway).hostname === '127.0.0.1';
+    const r = await fetch(gateway + '/__panel/api/statusline', {
+      headers: token && local ? { 'x-panel-token': token } : {}, redirect: 'error',
+    });
+    if (!r.ok) return 'agent-gateway · HTTP ' + r.status;
     return (await r.text()).trim();
   } catch { return 'agent-gateway · offline'; }
 }
@@ -19,7 +24,7 @@ rl.on('line', async line => {
   const reply = result => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n');
   if (msg.method === 'initialize') {
     reply({ protocolVersion: msg.params?.protocolVersion || '2024-11-05',
-      capabilities: { tools: {} }, serverInfo: { name: 'agent-gateway-statusline', version: '0.2.0' } });
+      capabilities: { tools: {} }, serverInfo: { name: 'agent-gateway-statusline', version: '0.6.0' } });
   } else if (msg.method === 'tools/list') {
     reply({ tools: [{ name: 'statusline', description: 'One-line gateway status: model, cache %, context %, TPS',
       inputSchema: { type: 'object', properties: {} } }] });

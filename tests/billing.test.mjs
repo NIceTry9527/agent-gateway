@@ -1,7 +1,7 @@
 import http from 'node:http';
 import assert from 'node:assert';
 import { priceDetail, deviation, deviationSummary, suggestions, quotaView, forecast, rpmStats } from '../src/billing.mjs';
-import { createGateway, defaultConfig } from '../src/gateway.mjs';
+import { createGateway, defaultConfig, fetch } from './loopback.mjs';
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log('✔', name); };
@@ -121,7 +121,7 @@ check('RPM/TPM 统计与每模型上限', () => {
   });
   check('stats 含对账/额度/RPM/建议区块', () => {
     const s = stats();
-    assert.equal(s.version, '0.5.1');
+    assert.equal(s.version, '0.6.0');
     assert.equal(s.billing.deviation.samples, 1);
     assert.equal(s.billing.rpm.rpm, 1);
     assert.equal(s.billing.rpm.byModel.m1.limit, 60);

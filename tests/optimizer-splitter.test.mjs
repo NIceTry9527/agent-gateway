@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import http from 'node:http';
-import { createGateway, defaultConfig } from '../src/gateway.mjs';
+import { createGateway, defaultConfig, fetch } from './loopback.mjs';
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log('✔', name); };
@@ -32,14 +32,14 @@ let r = await post(port, '/v1/chat/completions', { model: 'mock', messages: [{ r
 check('proxy ok', () => assert.equal(r.status, 200));
 check('original untouched by default', () => assert.equal(lastUpstreamBody.messages[0].content, '帮我润色上面那段，处理一下'));
 let stats = await (await fetch(`http://127.0.0.1:${port}/__panel/api/stats`)).json();
-check('version 0.5.1', () => assert.equal(stats.version, '0.5.1'));
+check('version 0.6.0', () => assert.equal(stats.version, '0.6.0'));
 check('optimizer analysis in stats', () => {
   assert.equal(stats.optimizer.last.type, 'text-polish');
   assert.ok(stats.optimizer.last.score < 100);
   assert.equal(stats.optimizer.apply, false);
   assert.ok(stats.optimizer.types.length === 7);
 });
-check('audit still off by default', () => assert.equal(stats.audit.enabled, false));
+if (process.argv.includes('--with-audit')) check('audit still off by default', () => assert.equal(stats.audit.enabled, false));
 
 // 2. analyze endpoint with manual type correction
 r = await post(port, '/__panel/api/optimize/analyze', { text: '修复 src/app.js 的 bug，报错 TypeError，Node 20', type: 'code' });

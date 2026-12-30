@@ -1,5 +1,7 @@
 {
   "port": 57322,
+  "requirePanelToken": true,
+  "browserOrigins": [],
   "mode": "manual",
   "preset": "balanced",
   "privacy": "strict",
@@ -25,7 +27,13 @@
     "quota": true,
     "insights": true,
     "promptOptimizer": true,
-    "splitter": true
+    "splitter": true,
+    "modelList": true,
+    "gemini": true,
+    "ollama": true,
+    "softwareStats": true,
+    "localCheck": true,
+    "browserCors": false
   },
   "concurrency": {
     "global": 8,

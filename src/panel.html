@@ -238,6 +238,24 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
 .audit-hit{padding:9px 13px;border:1px solid var(--border);background:var(--inset);border-radius:12px;margin-bottom:8px}
 .audit-hit .ex{color:var(--muted);font-size:12.5px;word-break:break-all}
 .chip{display:inline-block;border:1px solid var(--border-strong);border-radius:99px;padding:1px 10px;font-size:12px;font-weight:700;margin-right:6px}
+#wizardDlg{max-width:640px;max-height:90vh;overflow:auto;line-height:1.6}
+#wizardDlg select{max-width:100%}#wizardDlg li+li{margin-top:6px}
+#wizardDlg button:disabled{cursor:default;opacity:.6}
+#wizardDlg footer{border-top:1px solid var(--border);padding-top:14px;margin-top:16px}
+#wizardDlg footer button:last-child{margin-left:auto}
+#wizardResult:empty{display:none}#wizardResult:not(:empty){background:var(--inset);padding:10px 14px;border-radius:12px}
+#wizardPaths,#wizardModels{overflow-wrap:anywhere}
+#wizardDlg ol{padding-left:22px;margin-bottom:12px}
+#wizardDlg li{padding:4px 0 6px 5px}
+#wizardDlg li::marker{color:var(--accent);font-weight:700}
+#wizardBase{display:block;padding:9px 12px;border-radius:10px;background:var(--inset);overflow-wrap:anywhere;user-select:all;margin-top:6px}
+#wizardResult{line-height:1.8;margin-top:12px;overflow-wrap:anywhere}
+.software{min-width:0}.software table{font-variant-numeric:tabular-nums}
+@media(min-width:1430px){.wide .software{grid-column:span 2}}
+@media(max-width:760px){.wide{grid-template-columns:minmax(0,1fr)}.software .meter{display:none!important}}
+.software td,.software th{padding:7px 9px}.software td:first-child i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
+.software .meter{display:inline-block;vertical-align:middle;background:var(--inset);height:5px;width:55px;margin-right:8px;border-radius:4px;overflow:hidden}
+.software .meter b{display:block;height:100%;background:var(--green)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <div class="wrap">
@@ -266,7 +284,7 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  <label><span data-i18n="mode">模式</span> <select id="mode"><option value="manual" data-i18n="modeManual">手动确认切换</option><option value="auto" data-i18n="modeAuto">自动切换</option></select></label>
  <label><span data-i18n="privacy">隐私</span> <select id="privacy"><option value="strict" data-i18n="privacyStrict">严格</option><option value="standard" data-i18n="privacyStandard">标准</option><option value="debug" data-i18n="privacyDebug">调试</option></select></label>
  <label><span data-i18n="range">范围</span> <select id="range"><option value="session" data-i18n="rangeSession">本次会话</option><option value="today" data-i18n="rangeToday">今日</option><option value="7d" data-i18n="range7d">近7天</option><option value="30d" data-i18n="range30d">近30天</option></select></label>
- <button id="diagnose" class="primary" data-i18n="diagnose">一键诊断</button> <button id="wizardBtn" data-i18n="wizard">首次启动向导</button> <span id="diagOut" class="muted"></span>
+ <button id="diagnose" data-i18n="diagnose">一键诊断</button> <button id="wizardBtn" class="primary" data-i18n="wizard">接入向导</button> <span id="diagOut" class="muted"></span>
  </div>
 </div>
 
@@ -277,6 +295,7 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  <div class="card"><div class="k" data-i18n="chartByAgent">请求按 Agent</div><canvas id="pieAgent"></canvas><div id="pieAgentLegend" class="legend muted"></div></div>
  <div class="card"><div class="k" data-i18n="chartLines">缓存% / TTFT / 上下文% / 费用累计</div><canvas id="line"></canvas><div class="chart-note" id="lineLegend"></div></div>
  <div class="card"><div class="k" data-i18n="chartBars">每日 Token 与费用 / 每模型请求次数</div><canvas id="bars"></canvas><div class="chart-note" id="barsLegend"></div></div>
+ <div class="card software"><div class="k" data-i18n="softwareTitle">软件分类</div><div class="table-wrap" id="softwareTable"></div><div class="chart-note" data-i18n="softwareNote">缓存率按输入量加权；费用仅供参考。</div></div>
 </div>
 
 <div class="wide">
@@ -402,6 +421,7 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  </div>
  <div class="ring-wide">
   <div class="card"><div class="k" data-i18n="insightsSummaryTitle">数据摘要</div><div id="ringInsights" class="mini muted"></div></div>
+  <div class="card software"><div class="k" data-i18n="softwareTitle">软件分类</div><div class="table-wrap" id="ringSoftware"></div><div class="chart-note" data-i18n="softwareNote">缓存率按输入量加权；费用仅供参考。</div></div>
   <div class="card"><div class="k" data-i18n="auditTitle">审计预检（本地自查，仅供参考）</div><div id="ringAudit" class="mini muted"></div></div>
   <div class="card"><div class="k" data-i18n="optTitle">提示词优化与子对话拆分（本地分析，仅建议）</div><div id="ringOpt" class="mini muted"></div></div>
  </div>
@@ -435,9 +455,18 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
 <dialog id="auditDlg"><h3 data-i18n="auditConfirmTitle">审计预检拦截，确认发送？</h3><div id="auditConfirmBody"></div>
 <p class="muted" data-i18n="auditConfirmNote">确认后密钥与个人信息仍会自动脱敏再发送；取消则不发出。</p>
 <button id="auditYes" class="primary" data-i18n="auditSend">脱敏后发送</button> <button id="auditNo" data-i18n="auditCancel">不发送</button></dialog>
-<dialog id="wizardDlg"><h3 data-i18n="wizard">首次启动向导</h3><div id="wizardBody" class="muted" data-i18n="probing">探测中…</div>
-<p><button data-wpreset="saver" data-i18n="presetSaver">省钱</button> <button data-wpreset="balanced" data-i18n="presetBalanced">均衡</button> <button data-wpreset="speed" data-i18n="presetSpeed">极速</button>
-<button id="wizardTest" class="primary" data-i18n="wizardTest">发测试请求验证</button> <button onclick="document.getElementById('wizardDlg').close()" data-i18n="wizardDone">跳过/完成</button></p></dialog>
+<dialog id="wizardDlg" aria-labelledby="wizardTitle"><h3 id="wizardTitle" data-i18n="wizard">接入向导</h3>
+<ol><li><span data-i18n="guide1">选择客户端支持的接口</span>
+ <select id="wizardProtocol" aria-labelledby="wizardTitle"><option value="chat">OpenAI Chat / Responses</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="ollama">Ollama</option></select></li>
+ <li><span data-i18n="guide2">将客户端的 baseURL 改为下列地址</span><code id="wizardBase"></code><div class="chart-note" id="wizardPaths"></div></li>
+ <li><span data-i18n="guide3">选择已启用的模型名，保存后运行本地自检。</span> <b id="wizardModels"></b></li></ol>
+<div class="mini muted" data-i18n="guideExamples"></div>
+<div class="chart-note" data-i18n="guideLimits"></div>
+<p id="wizardBody" class="muted" data-i18n="probing">探测中…</p>
+<div class="toolbar"><button id="wizardTest" class="primary" data-i18n="wizardTest">本地自检</button><span class="muted" data-i18n="mockNote"></span></div>
+<div id="wizardResult" role="status" aria-live="polite"></div>
+<footer class="toolbar"><span class="muted" data-i18n="guidePreset"></span><button data-wpreset="saver" data-i18n="presetSaver">省钱</button> <button data-wpreset="balanced" data-i18n="presetBalanced">均衡</button> <button data-wpreset="speed" data-i18n="presetSpeed">极速</button>
+<button onclick="document.getElementById('wizardDlg').close()" data-i18n="wizardDone">跳过/完成</button></footer></dialog>
 <div id="palette"><div class="box"><input id="paletteInput" data-i18n-ph="paletteSearch" placeholder="搜索功能…"><div id="paletteList"></div></div></div>
 
 <script>
@@ -447,7 +476,13 @@ debugBar:'⚠ 调试隐私模式已开启：完整请求/响应正在记录，�
 presetModeRange:'预设档位 / 模式 / 时间范围',presetSaver:'省钱',presetBalanced:'均衡',presetSpeed:'极速',
 mode:'模式',modeManual:'手动确认切换',modeAuto:'自动切换',privacy:'隐私',privacyStrict:'严格',privacyStandard:'标准',privacyDebug:'调试',
 range:'范围',rangeSession:'本次会话',rangeToday:'今日',range7d:'近7天',range30d:'近30天',
-diagnose:'一键诊断',wizard:'首次启动向导',
+diagnose:'一键诊断',wizard:'接入向导',
+feat_modelList:'模型列表',feat_gemini:'Gemini 入口',feat_ollama:'Ollama 入口',feat_softwareStats:'软件分类统计',feat_localCheck:'向导本地自检',feat_browserCors:'允许已配置的跨域来源',
+softwareTitle:'软件分类',softwareNote:'缓存率按输入量加权；费用仅供参考。',softwareType:'类别',sw_writing:'写作',sw_translation:'翻译',sw_chat:'聊天',sw_ide:'IDE',sw_browser:'浏览器',sw_agent:'Agent',sw_unknown:'未知',
+guide1:'选择客户端支持的接口：',guide2:'将客户端的 baseURL 改为下列地址（自动补版本号时只填根地址）：',guide3:'选用已启用的模型名，保存后可运行本地自检。',
+guideExamples:'写作插件（Obsidian）、翻译工具（沉浸式翻译）、聊天客户端（Chatbox）、IDE 插件（Continue）及浏览器扩展可选自定义 OpenAI 接口；Codex 选 Responses，DSH / Orca 选 Chat。',
+guideLimits:'需支持修改接口地址。浏览器还需本机访问权限或配置允许的来源。请勿把面板令牌填入客户端。',
+mockNote:'仅测试本地模拟链路，不连接供应商，不消耗额度。',mockOff:'本地自检已关闭',mockFail:'本地自检未完成',mockPass:'本地自检通过',
 chartTokens:'Token 构成',chartCostByModel:'费用按模型',chartContext:'上下文构成',chartByAgent:'请求按 Agent',
 chartLines:'缓存% / TTFT / 上下文% / 费用累计',chartBars:'每日 Token 与费用 / 每模型请求次数',
 conversations:'对话（点选切换）',modelQueue:'模型队列（拖拽排序）',features:'功能开关（即时生效）',
@@ -461,7 +496,7 @@ exportRedacted:'导出（脱敏）',configPrivacyCleanup:'配置 / 隐私 / 清�
 eventsTitle:'事件 / 异常通知',thanksTitle:'关于 · 特别感谢 / Special Thanks',
 thanksBody:'本版本未借用第三方代码（零运行时依赖，图表为手写 Canvas）。后续借用开源项目时将在此逐个列出项目、作者、许可证、借用内容与仓库完整网址。',
 billTitle:'费用明细',billNote:'理论费用按配置单价与倍率计算，仅供参考；实际计费规则以服务方说明为准。',close:'关闭',
-confirmSwitchTitle:'确认切换模型？',switch:'切换',dontSwitch:'不切换',probing:'探测中…',wizardTest:'发测试请求验证',wizardDone:'跳过/完成',
+confirmSwitchTitle:'确认切换模型？',switch:'切换',dontSwitch:'不切换',probing:'探测中…',wizardTest:'本地自检',wizardDone:'完成',guidePreset:'应用预设（可选）',
 paletteSearch:'搜索功能…',viewMonitor:'监控墙',viewRing:'圆环',ringTitle:'核心圆环',ringQuota:'额度剩余',ringMore:'更多',ringSettings:'设置与清理（下方）',swipeHint:'横滑 / 方向键切换视图 · 双击空白处切换',ringCostNote:'理论费用，仅供参考',ringTtftNote:'首字延迟',ringTpsNote:'流式输出速度',cmdViewMonitor:'切换到监控墙',cmdViewRing:'切换到圆环视图',themeToggle:'切换深色 / 浅色',cmdTheme:'切换深色 / 浅色主题',
 subLine:'v{version} · 运行 {sec}s · 并发 {running} · 排队 {queued} · 内存 {rss}MB · {backend}',
 currentPreset:'当前: {name}',presetCustom:'自定义',
@@ -496,9 +531,9 @@ billTier:'服务档位',billRatio:'倍率',billOriginal:'原始',billTheoretical
 billActual:'上游扣费',billDiff:'差额',billNone:'该请求无费用明细（未配置单价或对账功能关闭）',
 noEvents:'无',
 confirmText:'{from} 失败（{trigger}），切到 {to}？{note}',
-wizardDetected:'探测到: {names}',wizardNone:'未探测到已知 Agent',wizardNoModel:'未配置模型，无法测试',
+wizardDetected:'检测到客户端目录：{names}',wizardNone:'未检测到已知 Agent 目录，不影响手动接入。',wizardNoModel:'暂无启用的模型，仍可运行本地自检。',
 importDiff:'导入差异:\n{paths}\n确认应用？',purgeConfirm:'清除全部本地缓存、日志、调试记录和凭据引用？',purged:'已清理: {report}',
-cmdDiagnose:'一键诊断',cmdWizard:'首次启动向导',cmdPresetSaver:'省钱预设',cmdPresetBalanced:'均衡预设',cmdPresetSpeed:'极速预设',
+cmdDiagnose:'一键诊断',cmdWizard:'接入向导',cmdPresetSaver:'省钱预设',cmdPresetBalanced:'均衡预设',cmdPresetSpeed:'极速预设',
 cmdExportConfig:'导出配置',cmdExportRequests:'导出请求明细',cmdPurge:'一键清理 purge',cmdRefresh:'刷新',
 sug_cache:'缓存命中率约 {pct}%，偏低。可尝试：同一会话多轮对话、保持系统提示词与工具定义不变、避免频繁切换模型，前缀稳定有助于命中缓存、降低输入费用。',
 sug_output:'输出 Token 占比约 {pct}%。输出单价通常高于输入，可尝试限制输出长度、降低推理等级，或要求模型简洁回答。',
@@ -541,7 +576,13 @@ debugBar:'⚠ Debug privacy mode is on: full requests/responses are being record
 presetModeRange:'Preset / Mode / Time range',presetSaver:'Saver',presetBalanced:'Balanced',presetSpeed:'Speed',
 mode:'Mode',modeManual:'Confirm switch manually',modeAuto:'Switch automatically',privacy:'Privacy',privacyStrict:'Strict',privacyStandard:'Standard',privacyDebug:'Debug',
 range:'Range',rangeSession:'This session',rangeToday:'Today',range7d:'Last 7 days',range30d:'Last 30 days',
-diagnose:'Diagnose',wizard:'Setup wizard',
+diagnose:'Diagnose',wizard:'Connection guide',
+feat_modelList:'Model list',feat_gemini:'Gemini input',feat_ollama:'Ollama input',feat_softwareStats:'Usage by software',feat_localCheck:'Local wizard check',feat_browserCors:'Allow configured web origins',
+softwareTitle:'Usage by software',softwareNote:'Cache rate weighted by input tokens. Costs for reference only.',softwareType:'Category',sw_writing:'Writing',sw_translation:'Translation',sw_chat:'Chat',sw_ide:'IDE',sw_browser:'Browser',sw_agent:'Agent',sw_unknown:'Unknown',
+guide1:'Select the API supported by your client: ',guide2:'Set the client baseURL below. Use the root only if it appends the version:',guide3:'Choose an enabled model name, save, then run the local check. ',
+guideExamples:'Use custom OpenAI mode in writing plugins (Obsidian), translation tools (Immersive Translate), chat clients (Chatbox), IDE plugins (Continue) or browser extensions. Choose Responses for Codex or Chat for DSH / Orca.',
+guideLimits:'Requires an editable endpoint. Browsers may need local access or an allowed origin. Never use the panel token as a client key.',
+mockNote:'Local mock only. No provider connection or quota use.',mockOff:'Local check disabled',mockFail:'Local check incomplete',mockPass:'Local check passed',
 chartTokens:'Token mix',chartCostByModel:'Cost by model',chartContext:'Context mix',chartByAgent:'Requests by agent',
 chartLines:'Cache % / TTFT / Context % / Cumulative cost',chartBars:'Daily tokens & cost / Requests per model',
 conversations:'Conversations (click to switch)',modelQueue:'Model queue (drag to reorder)',features:'Features (apply immediately)',
@@ -555,7 +596,7 @@ exportRedacted:'Export (redacted)',configPrivacyCleanup:'Config / Privacy / Clea
 eventsTitle:'Events / Notifications',thanksTitle:'About · Special Thanks',
 thanksBody:'This version uses no third-party code (zero runtime dependencies, hand-written Canvas charts). If open-source code is adopted later, each project, author, license, borrowed part and full repository URL will be listed here.',
 billTitle:'Cost detail',billNote:'Theoretical cost is calculated from configured unit prices and ratio, for reference only; actual billing rules are as stated by the provider.',close:'Close',
-confirmSwitchTitle:'Switch model?',switch:'Switch',dontSwitch:'Keep current',probing:'Probing…',wizardTest:'Send test request',wizardDone:'Skip / Done',
+confirmSwitchTitle:'Switch model?',switch:'Switch',dontSwitch:'Keep current',probing:'Checking…',wizardTest:'Run local check',wizardDone:'Done',guidePreset:'Apply preset (optional)',
 paletteSearch:'Search features…',viewMonitor:'Monitor',viewRing:'Rings',ringTitle:'Activity rings',ringQuota:'Quota left',ringMore:'More',ringSettings:'Settings & cleanup (below)',swipeHint:'Swipe or use arrow keys to switch views · double-click empty space',ringCostNote:'Theoretical cost, for reference only',ringTtftNote:'Time to first token',ringTpsNote:'Streaming output speed',cmdViewMonitor:'Switch to monitor view',cmdViewRing:'Switch to rings view',themeToggle:'Toggle dark / light',cmdTheme:'Toggle dark / light theme',
 subLine:'v{version} · up {sec}s · running {running} · queued {queued} · memory {rss}MB · {backend}',
 currentPreset:'Current: {name}',presetCustom:'custom',
@@ -590,9 +631,9 @@ billTier:'Tier',billRatio:'Ratio',billOriginal:'Original',billTheoretical:'Theor
 billActual:'Upstream charge',billDiff:'Difference',billNone:'No cost detail for this request (no unit price configured, or billing is off)',
 noEvents:'None',
 confirmText:'{from} failed ({trigger}). Switch to {to}? {note}',
-wizardDetected:'Detected: {names}',wizardNone:'No known agent detected',wizardNoModel:'No model configured; cannot test',
+wizardDetected:'Client directories found: {names}',wizardNone:'No known agent directory found. Manual setup still works.',wizardNoModel:'No enabled models. The local check still works.',
 importDiff:'Import changes:\n{paths}\nApply?',purgeConfirm:'Clear all local cache, logs, debug records and credential references?',purged:'Purged: {report}',
-cmdDiagnose:'Diagnose',cmdWizard:'Setup wizard',cmdPresetSaver:'Saver preset',cmdPresetBalanced:'Balanced preset',cmdPresetSpeed:'Speed preset',
+cmdDiagnose:'Diagnose',cmdWizard:'Connection guide',cmdPresetSaver:'Saver preset',cmdPresetBalanced:'Balanced preset',cmdPresetSpeed:'Speed preset',
 cmdExportConfig:'Export config',cmdExportRequests:'Export requests',cmdPurge:'Purge local data',cmdRefresh:'Refresh',
 sug_cache:'Cache hit rate is about {pct}%, on the low side. Try multi-turn conversations in one session, keep the system prompt and tool definitions unchanged, and avoid frequent model switching; a stable prefix improves cache hits and lowers input cost.',
 sug_output:'Output tokens are about {pct}% of usage. Output is usually priced higher than input; try capping output length, lowering reasoning effort, or asking for concise answers.',
@@ -646,7 +687,7 @@ function setLang(l){lang=l;localStorage.setItem('ag-lang',l);applyStatic();refre
 $('langZh').onclick=()=>setLang('zh');$('langEn').onclick=()=>setLang('en');
 applyTheme();$('themeBtn').onclick=()=>setTheme(theme==='dark'?'light':'dark');
 const token=new URLSearchParams(location.search).get('token');
-const api=(p,opt={})=>fetch(p+(token?(p.includes('?')?'&':'?')+'token='+token:''),{headers:{'content-type':'application/json'},...opt});
+const api=(p,opt={})=>fetch(p,{headers:{'content-type':'application/json',...(token?{'x-panel-token':token}:{})},...opt});
 const post=(p,body)=>api(p,{method:'POST',body:JSON.stringify(body||{})}).then(r=>r.json());
 const COLORS=['#0a84ff','#30d158','#bf5af2','#ff9f0a','#ff375f','#64d2ff','#ffd60a','#ff453a'];
 const cssVar=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -896,7 +937,16 @@ function renderOptimizer(analysis,splitMode,preview,orca){
   +(mode?row(t('optSplit'),t(mode.mode==='direct'?'split_direct':mode.mode==='discuss-first'?'split_discuss':'split_none')):'');
 }
 
+function renderSoftware(){
+ const labels=['writing','translation','chat','ide','browser','agent','unknown'];
+ const rows=labels.filter(k=>S.bySoftware?.[k]).sort((a,b)=>S.bySoftware[b].requests-S.bySoftware[a].requests);
+ const html=rows.length?`<table><thead><tr><th>${t('softwareType')}</th><th>${t('mcReq')}</th><th>${t('reqCost')}</th><th>${t('reqCache')}</th></tr></thead><tbody>`+
+ rows.map(k=>{const g=S.bySoftware[k];const pct=g.cachePct;
+  return `<tr><td><i style="background:${COLORS[labels.indexOf(k)]}"></i>${t('sw_'+k)}</td><td>${g.requests}</td><td>$${g.cost}</td><td>${pct==null?'—':`<span class="meter"><b style="width:${Math.max(0,Math.min(100,pct))}%"></b></span>${pct}%`}</td></tr>`}).join('')+'</tbody></table>':`<div class="conv muted">${t('noData')}</div>`;
+ for(const id of ['softwareTable','ringSoftware']){const el=$(id);el.parentElement.hidden=!S.bySoftware;el.innerHTML=html}
+}
 async function refresh(){S=await(await api('/__panel/api/stats?range='+$('range').value+(selConv?'&conversation='+encodeURIComponent(selConv):''))).json();
+ renderSoftware();
  const last=S.requests[S.requests.length-1];
  $('sub').textContent=t('subLine',{version:S.version,sec:Math.round(S.uptimeMs/1000),running:S.running,queued:S.queued,rss:S.rssMB,backend:S.credentialBackend});
  $('debugbar').style.display=S.privacy==='debug'?'block':'none';
@@ -1013,14 +1063,25 @@ $('savePolicy').onclick=()=>post('/__panel/api/config',{concurrency:{global:+$('
  limits:{maxOutputTokens:+$('maxOut').value},budget:{dailyLimit:+$('dailyBudget').value||null}}).then(refresh);
 $('diagnose').onclick=async()=>{const d=await(await api('/__panel/api/diagnose')).json();
  $('diagOut').textContent=d.checks.map(c=>(c.ok?'✔':'✘')+c.name+': '+c.detail).join(' · ')};
+function guideAddress(){const kind=$('wizardProtocol').value;
+ $('wizardBase').textContent=location.origin+(kind==='chat'?'/v1':'');
+ $('wizardPaths').textContent={chat:'/v1/chat/completions · /v1/responses'+(S?.features.modelList?' · /v1/models':''),anthropic:'/v1/messages',gemini:'/v1beta/models/{model}:generateContent · :streamGenerateContent',ollama:'/api/chat · /api/generate'}[kind]}
+$('wizardProtocol').onchange=guideAddress;
 $('wizardBtn').onclick=async()=>{const w=await post('/__panel/api/wizard',{});
+ for(const opt of $('wizardProtocol').options)opt.disabled=S?.features?.[opt.value]===false;
+ if($('wizardProtocol').selectedOptions[0].disabled)$('wizardProtocol').value='chat';
+ guideAddress();$('wizardModels').textContent=S?.models.filter(m=>m.enabled).map(m=>m.name).join(', ')||t('wizardNoModel');
+ $('wizardTest').disabled=!S?.features.localCheck;$('wizardResult').textContent=$('wizardTest').disabled?t('mockOff'):'';
  const names=Object.entries(w.detected).filter(([,v])=>v).map(([k])=>k).join(', ');
  $('wizardBody').textContent=names?t('wizardDetected',{names}):t('wizardNone');
  $('wizardDlg').showModal()};
 document.querySelectorAll('[data-wpreset]').forEach(b=>b.onclick=()=>post('/__panel/api/wizard',{preset:b.dataset.wpreset}).then(refresh));
-$('wizardTest').onclick=async()=>{const w=await post('/__panel/api/wizard',{test:true});
- $('wizardBody').textContent=w.test?w.test.checks.map(c=>(c.ok?'✔':'✘')+c.name).join(' · '):t('wizardNoModel')};
-$('exportReqs').onclick=()=>location.href='/__panel/api/export-requests?filter='+$('reqFilter').value+(token?'&token='+token:'');
+$('wizardTest').onclick=async()=>{const out=$('wizardResult');out.textContent=t('probing');$('wizardTest').disabled=true;
+ try{const {test}=await post('/__panel/api/wizard',{test:true});
+  out.textContent=test?.mock?t(test.ok?'mockPass':'mockFail')+' · '+test.checks.map(c=>(c.ok?'✓ ':'✘ ')+c.name).join(' · '):t('mockOff')}
+ catch{out.textContent=t('mockFail')}finally{$('wizardTest').disabled=!S?.features.localCheck}};
+$('exportReqs').onclick=async()=>{const r=await api('/__panel/api/export-requests?filter='+encodeURIComponent($('reqFilter').value));
+ if(!r.ok)return;const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='requests.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('exportCfg').onclick=async()=>{const c=await(await api('/__panel/api/config/export')).json();
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));
  a.download='agent-gateway-config.json';a.click()};

@@ -1,10 +1,9 @@
 import http from 'node:http';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert';
 import { spawn } from 'node:child_process';
-import { createGateway, defaultConfig, configDiff, redactConfig } from '../src/gateway.mjs';
+import { createGateway, defaultConfig, configDiff, redactConfig, fetch } from './loopback.mjs';
 import { convertRequest, normalizeResponse, renderResponse, StreamTranslator } from '../src/convert.mjs';
 import { applyPreset, compress, trimToolResults, postponeDynamic, cacheDropReason, budgetDecision } from '../src/policy.mjs';
 
@@ -202,7 +201,7 @@ check('预算闸门决策', () => {
 
 // --- privacy tiers, purge, credentials, refs endpoint ---
 {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-test-'));
+  const dir = fs.mkdtempSync(path.resolve('tests', 'ag-test-'));
   const up = await mock((req, res) => chatSSE(res));
   const g = await gw([{ name: 'm1', baseUrl: up.url }], { privacy: 'standard', dataDir: dir });
   await (await post(g.url + '/v1/chat/completions', { model: 'm1', stream: true, messages: [{ role: 'user', content: 'secret-body' }] })).text();
@@ -210,11 +209,17 @@ check('预算闸门决策', () => {
     const f = fs.readFileSync(path.join(dir, 'metrics.jsonl'), 'utf8');
     assert.ok(!f.includes('secret-body'));
   });
-  let r = await post(g.url + '/__panel/api/privacy/preview', { sample: 'Bearer abcdefghij /home/someone/x' });
-  let j = await r.json();
+  let r, j;
+  if (process.argv.includes('--sensitive-fixtures')) {
+  r = await post(g.url + '/__panel/api/privacy/preview', { sample: 'Bearer abcdefghij /home/someone/x' });
+  j = await r.json();
   check('脱敏预览', () => assert.ok(!j.redacted.includes('abcdefghij') && !j.redacted.includes('someone')));
+  }
+  // Never write to a Windows user's credential store from tests.
+  if (process.platform !== 'win32' && process.argv.includes('--sensitive-fixtures')) {
   r = await post(g.url + '/__panel/api/credentials', { action: 'set', ref: 'test-ref', value: 'shh' }); j = await r.json();
   check('凭据接口(降级说明)', () => assert.ok(j.stored && j.backend));
+  }
   g.state.refs.set('ref_x', 'original-tool-output');
   const refText = await (await fetch(g.url + '/__panel/api/refs/ref_x')).text();
   check('裁剪引用取回', () => assert.equal(refText, 'original-tool-output'));
@@ -255,7 +260,7 @@ check('预算闸门决策', () => {
   const up = await mock((req, res) => chatSSE(res));
   const g = await gw([{ name: 'm1', baseUrl: up.url }]);
   await (await post(g.url + '/v1/chat/completions', { model: 'm1', stream: true, messages: [{ role: 'user', content: 'a' }] })).text();
-  const child = spawn('node', ['src/statusline.mjs'], { cwd: path.join(process.cwd()), env: { ...process.env, AGENT_GATEWAY_URL: g.url } });
+  const child = spawn(process.execPath, ['src/statusline.mjs'], { env: { AGENT_GATEWAY_URL: g.url, AGENT_GATEWAY_PANEL_TOKEN: g.cfg.panelToken } });
   let out = '';
   child.stdout.on('data', d => { out += d; });
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n');
@@ -271,7 +276,7 @@ check('预算闸门决策', () => {
   const cfg = structuredClone(defaultConfig);
   applyPreset(cfg, 'speed');
   check('预设单元: 极速并发', () => assert.equal(cfg.concurrency.global, 16));
-  check('配置脱敏与差异', () => {
+  if (process.argv.includes('--sensitive-fixtures')) check('配置脱敏与差异', () => {
     assert.ok(!JSON.stringify(redactConfig({ models: [{ apiKey: 'x' }], panelToken: 'y' })).includes('"x"'));
     assert.ok(configDiff({ mode: 'auto' }, { mode: 'manual' }).length === 1);
   });

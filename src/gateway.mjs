@@ -7,6 +7,7 @@
 // compression, dynamic-postpone, tool sort, keepalive) run only when their
 // feature switch is explicitly on; all off = transparent pipe.
 import http from 'node:http';
+import { once } from 'node:events';
 import https from 'node:https';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +16,9 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { redact, log } from './redact.mjs';
 import { convertRequest, normalizeResponse, renderResponse, StreamTranslator } from './convert.mjs';
+import { entrance, modelList, clientRequest, clientReply, clientError, writeClient } from './entrances.mjs';
+import { softwareOf, softwareStats } from './clients.mjs';
+import { localCheck } from './local-check.mjs';
 import { PRESETS, applyPreset, applyLimits, sortTools, dynamicContent, postponeDynamic,
   trimToolResults, compress, cacheDropReason, budgetDecision, estimateTokens, contextComposition } from './policy.mjs';
 import { priceDetail, deviation, deviationSummary, suggestions, quotaView, forecast, rpmStats } from './billing.mjs';
@@ -38,11 +42,13 @@ export const defaultConfig = {
   retentionDays: 7,
   debugMinutes: 60,
   dataDir: null, // standard/debug persistence; null = memory only
-  panelToken: null, requirePanelToken: false,
+  panelToken: null, requirePanelToken: true,
   features: { failover: true, concurrency: true, metrics: true, panel: true, prefixAudit: true,
     outputLimit: false, compression: false, toolTrim: false, dynamicPostpone: false, toolSort: false,
     cacheAffinity: false, keepalive: false, budget: false, notifications: true, charts: true, statusline: true,
-    billing: true, suggestions: true, quota: true, insights: true, promptOptimizer: true, splitter: true },
+    billing: true, suggestions: true, quota: true, insights: true, promptOptimizer: true, splitter: true,
+    modelList: true, gemini: true, ollama: true, softwareStats: true, localCheck: true, browserCors: false },
+  browserOrigins: [], // exact, explicitly permitted origins; never applies to the panel
   // Prompt optimization: local analysis, suggestions only by default.
   // apply=false means the original prompt is never rewritten automatically;
   // the user confirms in the panel before it applies to later requests.
@@ -75,6 +81,7 @@ const deepMerge = (base, user) => {
 export function loadConfig(file) {
   let cfg = structuredClone(defaultConfig);
   if (file && fs.existsSync(file)) cfg = deepMerge(cfg, JSON.parse(fs.readFileSync(file, 'utf8')));
+  cfg.requirePanelToken = true;
   cfg.__file = file || null;
   return cfg;
 }
@@ -88,7 +95,7 @@ export function saveConfig(cfg) {
 export function redactConfig(cfg) {
   const c = structuredClone(cfg);
   for (const m of c.models || []) { delete m.apiKey; delete m.key; }
-  delete c.panelToken;
+  delete c.panelToken; delete c.__file;
   return c;
 }
 export function configDiff(a, b) {
@@ -175,7 +182,7 @@ export function conversationId(req, body) {
   const orca = detectOrcaSession(req, body);
   if (orca && orca.session) return 'orca:' + orca.workspace + ':' + orca.session;
   return req.headers['x-session-id'] || body?.prompt_cache_key || body?.metadata?.session_id ||
-    crypto.createHash('sha256').update(JSON.stringify(body?.messages?.[0] || body?.input?.[0] || '')).digest('hex').slice(0, 12);
+    crypto.createHash('sha256').update(JSON.stringify(body?.messages?.[0] || (typeof body?.input === 'string' ? body.input : body?.input?.[0]) || '')).digest('hex').slice(0, 12);
 }
 export function agentOf(req) {
   const ua = String(req.headers['user-agent'] || '').toLowerCase();
@@ -251,6 +258,9 @@ const redactExcerpts = obj => JSON.parse(JSON.stringify(obj, (k, v) =>
   (k === 'excerpt' || k === 'content') && typeof v === 'string' ? redact(v).slice(0, 200) : v));
 
 export function createGateway(cfg) {
+  cfg.requirePanelToken = true;
+  if (!cfg.panelToken) cfg.panelToken = crypto.randomBytes(24).toString('hex');
+  const panelToken = cfg.panelToken;
   const state = createState();
   const semGlobal = new Semaphore(cfg.concurrency.global);
   const semModel = new Map(), semConv = new Map();
@@ -288,7 +298,7 @@ export function createGateway(cfg) {
     });
   }
 
-  async function callUpstream(model, inProto, req, body, rawBody) {
+  async function callUpstream(model, inProto, req, body, rawBody, route = null) {
     const outProto = model.protocol || inProto;
     const converting = outProto !== inProto;
     let outBodyObj = body ? structuredClone(body) : null;
@@ -305,9 +315,11 @@ export function createGateway(cfg) {
         const c = compress(outBodyObj, cfg, model, state.refs);
         if (c) { notes.push('compress:' + c.level); notify(state, cfg, 'compression', { level: c.level, savedTokens: c.savedTokens, before: c.before, after: c.after }); }
       }
-      notes.push(...applyLimits(outBodyObj, cfg, model, null));
-      if (cfg.features.cacheAffinity && !outBodyObj.prompt_cache_key && outProto !== 'anthropic') outBodyObj.prompt_cache_key = state._convId;
+      notes.push(...applyLimits(outBodyObj, cfg, model, null, inProto));
       if (converting) outBodyObj = convertRequest(outBodyObj, inProto, outProto);
+      if (cfg.features.cacheAffinity && !outBodyObj.prompt_cache_key && outProto !== 'anthropic') {
+        outBodyObj.prompt_cache_key = conversationId(req, body); notes.push('cache-affinity');
+      }
       const upstreamModel = model.upstreamModel || model.name;
       if (outBodyObj.model !== upstreamModel) outBodyObj.model = upstreamModel;
     }
@@ -315,7 +327,17 @@ export function createGateway(cfg) {
     const outBuf = untouched ? rawBody : Buffer.from(JSON.stringify(outBodyObj ?? {}), 'utf8');
     const headers = { ...req.headers };
     delete headers.host; delete headers['content-length']; delete headers.connection;
+    delete headers['transfer-encoding']; delete headers['x-panel-token'];
+    if (converting || route) {
+      headers['accept-encoding'] = 'identity';
+      headers['content-type'] = 'application/json';
+      headers.accept = body?.stream ? 'text/event-stream' : 'application/json';
+    }
+    if (route) {
+      for (const name of ['x-goog-api-key', 'x-api-key', 'authorization', 'cookie', 'referer']) delete headers[name];
+    }
     const key = (model.apiKeyRef && getCredential(model.apiKeyRef)) || (model.apiKeyEnv && process.env[model.apiKeyEnv]);
+    if (outProto === 'anthropic' && converting) headers['anthropic-version'] ??= '2023-06-01';
     if (key) {
       if (outProto === 'anthropic') { headers['x-api-key'] = key; headers['anthropic-version'] = headers['anthropic-version'] || '2023-06-01'; delete headers.authorization; }
       else headers.authorization = `Bearer ${key}`;
@@ -326,12 +348,17 @@ export function createGateway(cfg) {
     return { upRes, converting, outProto, notes };
   }
 
-  async function handleProxy(req, res, inProto) {
+  async function handleProxy(req, res, inProto, route = null) {
+    const fail = (status, msg) => route ? sendJson(res, status, clientError(route, status, msg)) : gatewayError(res, status, msg);
     let rawBody = await readBody(req);
     let body = null;
-    try { body = JSON.parse(rawBody.toString('utf8')); } catch { /* raw pass-through */ }
+    try { body = JSON.parse(rawBody.toString('utf8')); } catch { return fail(400, 'Invalid JSON'); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return fail(400, 'Expected JSON object');
+    if (route) {
+      try { body = clientRequest(body, route); } catch { return fail(400, 'Invalid or unsupported request for ' + route.kind); }
+      rawBody = Buffer.from(JSON.stringify(body));
+    }
     const convId = conversationId(req, body || {});
-    state._convId = convId;
     const agent = agentOf(req);
     let conv = state.conversations.get(convId);
     if (!conv) {
@@ -342,6 +369,7 @@ export function createGateway(cfg) {
     }
     conv.agent = agent; conv.archived = false;
     const orcaSession = detectOrcaSession(req, body);
+    const software = cfg.features.softwareStats ? softwareOf(req.headers, !!orcaSession) : null;
     if (orcaSession) conv.orca = orcaSession;
     const idleMs = conv.lastAt ? Date.now() - conv.lastAt : 0;
     let prefixChanged = false;
@@ -358,9 +386,12 @@ export function createGateway(cfg) {
     }
 
     let candidates = cfg.models.filter(m => modelAvailable(state, m));
-    if (conv.model) candidates.sort((a, b) => (b.name === conv.model) - (a.name === conv.model));
     if (!candidates.length) candidates = cfg.models.filter(m => m.enabled !== false);
-    if (!candidates.length) return gatewayError(res, 503, 'no upstream model configured');
+    if (!candidates.length) return fail(503, 'no upstream model configured');
+    // An explicit change of local alias wins; otherwise preserve manual and
+    // failover stickiness for this conversation, then user queue order.
+    const preferred = conv.model && conv.requested === body.model ? conv.model : body.model;
+    if (preferred) candidates.sort((a, b) => (b.name === preferred) - (a.name === preferred));
     // Target model for policy matching: the requested model if configured,
     // else the first candidate. Each vendor/model safety policy differs, so
     // the audit policy is resolved per target (model > provider > default).
@@ -461,7 +492,7 @@ export function createGateway(cfg) {
     const estCost = estimateCost(candidates[0], { input: estimateTokens(body), cached: 0, output: 1000 });
     const budget = budgetDecision(cfg, { todayCost: todayCost(), estimatedCost: estCost });
     if (budget.warn) notify(state, cfg, 'budget-warn', { todayCost: +todayCost().toFixed(4) });
-    if (budget.action === 'pause') { notify(state, cfg, 'budget-pause', { reason: budget.reason }); return gatewayError(res, 429, 'budget limit reached (' + budget.reason + ')'); }
+    if (budget.action === 'pause') { notify(state, cfg, 'budget-pause', { reason: budget.reason }); return fail(429, 'budget limit reached (' + budget.reason + ')'); }
     if (budget.action === 'downgrade' && candidates.length > 1) {
       candidates = [...candidates].sort((a, b) => (a.price?.input || 0) - (b.price?.input || 0));
       notify(state, cfg, 'budget-downgrade', { to: candidates[0].name, reason: budget.reason });
@@ -473,7 +504,7 @@ export function createGateway(cfg) {
     if (cfg.features.concurrency) {
       semGlobal.limit = cfg.concurrency.global;
       sems.push(semGlobal, semFor(semConv, convId, cfg.concurrency.perConversation || 2));
-      for (const s of sems) { const ok = await s.acquire(priority, d => { state.queued += d; }); if (!ok) return gatewayError(res, 499, 'queued request cancelled'); }
+      for (const s of sems) { const ok = await s.acquire(priority, d => { state.queued += d; }); if (!ok) return fail(499, 'queued request cancelled'); }
     }
     queueMs = Date.now() - queueStarted;
     state.running++;
@@ -492,7 +523,7 @@ export function createGateway(cfg) {
         let modelSem = null;
         if (cfg.features.concurrency) { modelSem = semFor(semModel, model.name, cfg.concurrency.perModel || 4); await modelSem.acquire(priority, d => { state.queued += d; }); }
         try {
-          let result = await callUpstream(model, inProto, req, body, rawBody);
+          let result = await callUpstream(model, inProto, req, body, rawBody, route);
           let { upRes } = result;
           const retryable = upRes.statusCode === 429 || upRes.statusCode >= 500;
           if (retryable && i < attempts.length - 1) {
@@ -502,8 +533,7 @@ export function createGateway(cfg) {
             continue;
           }
           const okStatus = upRes.statusCode < 400;
-          if (okStatus) { recordSuccess(state, model.name); conv.model = model.name; }
-          else recordFailure(state, cfg, model.name, new Error('HTTP ' + upRes.statusCode));
+          if (!okStatus) recordFailure(state, cfg, model.name, new Error('HTTP ' + upRes.statusCode));
 
           // Continuation loop only when outputLimit feature on and finish=length.
           const wantStream = !!body?.stream;
@@ -514,18 +544,36 @@ export function createGateway(cfg) {
             return Buffer.concat(chunks);
           };
 
-          if (!result.converting && !(cfg.features.outputLimit && cfg.limits.continuations > 0)) {
+          if (route) {
+            const follow = async (text, round) => {
+              const next = { ...body, messages: [...body.messages, { role: 'assistant', content: text }, { role: 'user', content: 'Continue.' }] };
+              notify(state, cfg, 'continuation', { model: model.name, round });
+              return (await callUpstream(model, inProto, req, next, Buffer.from(JSON.stringify(next)), route)).upRes;
+            };
+            try {
+              normalized = await clientReply(upRes, result.outProto, res, route, model.name,
+                () => { firstByteAt ??= Date.now(); }, follow, cfg.features.outputLimit ? cfg.limits.continuations || 0 : 0);
+            } catch {
+              if (res.destroyed) return;
+              normalized = { usage: null, finish: 'error', status: 502 };
+              writeClient(res, route, clientError(route, 502, 'Invalid or interrupted upstream reply'), true, 502);
+            }
+            if (normalized.status && okStatus) recordFailure(state, cfg, model.name, new Error('HTTP ' + normalized.status));
+          } else if (!okStatus || (!result.converting && !(cfg.features.outputLimit && cfg.limits.continuations > 0))) {
             // pure pass-through, byte-for-byte as it arrives
             const resHeaders = { ...upRes.headers };
             delete resHeaders['content-length']; delete resHeaders.connection; delete resHeaders['transfer-encoding'];
+            // Only this gateway's explicit allow-list can grant browser access.
+            for (const k of Object.keys(resHeaders)) if (k.startsWith('access-control-')) delete resHeaders[k];
+            if (res.hasHeader('access-control-allow-origin')) resHeaders.vary = [resHeaders.vary, 'Origin'].filter(Boolean).join(', ');
             res.writeHead(upRes.statusCode, resHeaders);
-            let tail = '', usage = null; const metricChunks = [];
+            let usage = null; const metricChunks = [];
             for await (const chunk of upRes) {
               if (firstByteAt === null) firstByteAt = Date.now();
               res.write(chunk);
-              if (cfg.features.metrics) metricChunks.push(chunk);
+              if (cfg.features.metrics || cfg.features.softwareStats) metricChunks.push(chunk);
             }
-            if (cfg.features.metrics) {
+            if (metricChunks.length) {
               let buf = Buffer.concat(metricChunks);
               try { if ((upRes.headers['content-encoding'] || '').includes('gzip')) buf = zlib.gunzipSync(buf); } catch {}
               const text = buf.toString('utf8');
@@ -538,41 +586,55 @@ export function createGateway(cfg) {
             }
             res.end();
             normalized = { text: '', toolCalls: [], usage, finish: okStatus ? 'stop' : 'error' };
+          } else if (wantStream && !(cfg.features.outputLimit && cfg.limits.continuations > 0)) {
+            // Do not wait for EOF before delivering the first translated token.
+            const tr = new StreamTranslator(result.outProto, inProto, model.name);
+            const cancel = () => upRes.destroy();
+            res.once('close', cancel);
+            try {
+              upRes.setEncoding('utf8');
+              res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+              for await (const chunk of upRes) {
+                firstByteAt ??= Date.now();
+                const part = tr.feed(chunk);
+                if (part && !res.write(part)) await once(res, 'drain', { signal: AbortSignal.timeout(cfg.ttftTimeoutMs) });
+              }
+              res.end(tr.feed('\n\n') + tr.finishStream());
+              normalized = tr.normalized();
+            } finally { res.off('close', cancel); }
           } else {
-            // converting and/or continuation: translate stream incrementally, or buffer JSON
+            // JSON conversion and explicitly enabled automatic continuation.
             let continuations = 0;
             let currentBody = body, currentRaw = rawBody, current = result;
             const agg = { text: '', toolCalls: [], usage: null, finish: null };
             while (true) {
               const buf = await collect(current.upRes);
               rawText += buf.toString('utf8');
+              if (current.upRes.statusCode >= 400) {
+                res.writeHead(current.upRes.statusCode, { 'content-type': current.upRes.headers['content-type'] || 'application/json' });
+                res.end(buf); agg.finish = 'error'; break;
+              }
               let n;
               if (wantStream) {
                 const tr = new StreamTranslator(current.outProto, inProto, model.name);
-                const sseOut = tr.feed(buf.toString('utf8')) + tr.finishStream();
+                const sseOut = tr.feed(buf.toString('utf8') + '\n\n');
                 n = tr.normalized();
-                if (continuations === 0 && !(cfg.features.outputLimit && n.finish === 'length')) {
-                  const resHeaders = { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' };
-                  res.writeHead(upRes.statusCode, resHeaders); res.end(sseOut);
-                } else agg._sse = (agg._sse || '') + sseOut;
+                agg._sse = (agg._sse || '') + sseOut;
+                agg.translator = tr;
               } else {
                 let obj = null; try { obj = JSON.parse(buf.toString('utf8')); } catch {}
                 n = obj ? normalizeResponse(obj, current.outProto) : { text: buf.toString('utf8'), toolCalls: [], usage: null, finish: 'stop' };
-                if (!okStatus && obj) { // upstream error: pass through raw (converted only if protocols differ)
-                  if (current.converting) sendJson(res, upRes.statusCode, { error: obj.error || obj });
-                  else { res.writeHead(upRes.statusCode, { 'content-type': 'application/json' }); res.end(buf); }
-                }
               }
               agg.text += n.text || ''; agg.toolCalls.push(...(n.toolCalls || []));
               if (n.usage) agg.usage = agg.usage
                 ? { input: agg.usage.input + n.usage.input, cached: agg.usage.cached + n.usage.cached, output: agg.usage.output + n.usage.output, reasoning: (agg.usage.reasoning || 0) + (n.usage.reasoning || 0) }
                 : n.usage;
               agg.finish = n.finish;
-              const canContinue = cfg.features.outputLimit && n.finish === 'length' && continuations < (cfg.limits.continuations || 0) && okStatus;
+              const canContinue = cfg.features.outputLimit && n.finish === 'length' && !n.toolCalls.length && continuations < (cfg.limits.continuations || 0);
               if (!canContinue) break;
               continuations++;
               notify(state, cfg, 'continuation', { model: model.name, round: continuations });
-              const contBody = structuredClone(currentBody);
+              const contBody = structuredClone(body);
               if (inProto === 'anthropic') contBody.messages = [...(contBody.messages || []), { role: 'assistant', content: agg.text }, { role: 'user', content: 'Continue.' }];
               else if (inProto === 'responses') contBody.input = [...(Array.isArray(contBody.input) ? contBody.input : [{ role: 'user', content: contBody.input }]), { role: 'assistant', content: agg.text }, { role: 'user', content: 'Continue.' }];
               else contBody.messages = [...(contBody.messages || []), { role: 'assistant', content: agg.text }, { role: 'user', content: 'Continue.' }];
@@ -582,11 +644,17 @@ export function createGateway(cfg) {
             }
             normalized = agg;
             if (!res.writableEnded) {
-              if (wantStream) { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' }); res.end(agg._sse || ''); }
+              if (wantStream) {
+                res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+                Object.assign(agg.translator, { text: agg.text, usage: agg.usage });
+                res.end(agg._sse + agg.translator.finishStream());
+              }
               else if (okStatus) sendJson(res, 200, renderResponse(agg, inProto, model.name));
             }
           }
 
+          const status = normalized.status ?? upRes.statusCode;
+          if (status < 400) { recordSuccess(state, model.name); conv.model = model.name; conv.requested = body.model; }
           const durationMs = Date.now() - started;
           const ttftMs = firstByteAt ? firstByteAt - started : durationMs;
           const usage = normalized.usage;
@@ -600,15 +668,16 @@ export function createGateway(cfg) {
           if (cachePct != null) conv.lastCachePct = cachePct;
           conv.requests++; conv.lastAt = Date.now();
           if (usage) { conv.input += usage.input; conv.cached += usage.cached; conv.output += usage.output; conv.cost += cost; }
-          const record = { at: started, conversation: convId, agent, model: model.name, protocol: inProto,
-            status: upRes.statusCode, ttftMs, durationMs, queueMs, waterfall: waterfall({ queueMs, ttftMs, durationMs }), auditHits: auditResult?.hits.length || 0,
+          const record = { at: started, conversation: convId, agent, model: model.name, protocol: route?.kind || inProto,
+            ...(software ? { software } : {}),
+            status, ttftMs, durationMs, queueMs, waterfall: waterfall({ queueMs, ttftMs, durationMs }), auditHits: auditResult?.hits.length || 0,
             tps: usage?.output && durationMs > ttftMs ? +(usage.output / ((durationMs - ttftMs) / 1000)).toFixed(1) : null,
             input: usage?.input ?? null, cached: usage?.cached ?? null, output: usage?.output ?? null,
             reasoning: usage?.reasoning ?? null, cachePct, cost: +cost.toFixed(6), billing, actualCharge, deviation: dev,
             contextPct: usage?.input && model.contextLimit ? +(100 * usage.input / model.contextLimit).toFixed(1) : null,
             flags: [...(modelSwitched ? ['switched'] : []), ...(dropReason ? ['cache-drop'] : []),
               ...(result.notes?.some(n => n.startsWith('compress')) ? ['compressed'] : []),
-              ...(upRes.statusCode >= 400 ? ['failed'] : [])],
+              ...(status >= 400 ? ['failed'] : [])],
             dropReason };
           state.requests.push(record); cap(state.requests, 2000);
           const day = new Date(started).toISOString().slice(0, 10);
@@ -620,16 +689,17 @@ export function createGateway(cfg) {
             cap(state.debugRecords, 100);
           }
           persist(record);
-          log('req', { model: model.name, status: upRes.statusCode, ttftMs, durationMs });
+          log('req', { model: model.name, status, ttftMs, durationMs });
           scheduleKeepalive(conv, model);
           return;
         } catch (err) {
+          if (res.headersSent || res.destroyed) { if (!res.writableEnded) res.destroy(); return; }
           lastErr = Object.assign(err, { trigger: err.message === 'TTFT_TIMEOUT' ? 'ttft' : 'network' });
           recordFailure(state, cfg, model.name, err);
           if (i >= attempts.length - 1) break;
         } finally { modelSem?.release(); }
       }
-      if (!res.writableEnded) gatewayError(res, 502, 'all upstream models failed or switch declined: ' + (lastErr?.message || 'unknown'));
+      if (!res.writableEnded) fail(502, route ? 'Upstream unavailable' : 'all upstream models failed or switch declined: ' + (lastErr?.message || 'unknown'));
     } finally {
       state.running--;
       for (const s of sems.reverse()) s.release();
@@ -670,7 +740,8 @@ export function createGateway(cfg) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.5.1', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.6.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       mode: cfg.mode, preset: cfg.preset, privacy: cfg.privacy,
       debugUntil: cfg.privacy === 'debug' ? state.debugUntil : null,
       features: cfg.features, concurrency: cfg.concurrency, limits: cfg.limits, budget: cfg.budget,
@@ -763,8 +834,10 @@ export function createGateway(cfg) {
         cfg.privacy = 'strict'; state.debugUntil = 0; state.debugRecords = [];
         notify(state, cfg, 'privacy-reverted', { to: 'strict' });
       }
-      const panelAuthed = !cfg.requirePanelToken || url.searchParams.get('token') === cfg.panelToken
-        || req.headers['x-panel-token'] === cfg.panelToken;
+      const panelAuthed = url.searchParams.get('token') === panelToken || req.headers['x-panel-token'] === panelToken;
+      if (url.pathname === '/' || url.pathname.startsWith('/__panel')) {
+        res.setHeader('cache-control', 'no-store'); res.setHeader('referrer-policy', 'no-referrer');
+      }
       if (url.pathname.startsWith('/__panel')) {
         if (!panelAuthed) return gatewayError(res, 401, 'panel token required');
         if (cfg.features.panel && (url.pathname === '/__panel' || url.pathname === '/__panel/')) {
@@ -793,7 +866,7 @@ export function createGateway(cfg) {
         if (req.method === 'POST') {
           const payload = JSON.parse((await readBody(req)).toString('utf8') || '{}');
           if (url.pathname === '/__panel/api/config') {
-            const merged = deepMerge(cfg, payload);
+            const merged = deepMerge(cfg, redactConfig(payload));
             Object.assign(cfg, merged); cfg.preset = payload.preset || 'custom';
             semGlobal.limit = cfg.concurrency.global;
             if (cfg.privacy === 'debug' && !state.debugUntil) state.debugUntil = Date.now() + (cfg.debugMinutes || 60) * 60000;
@@ -824,7 +897,7 @@ export function createGateway(cfg) {
           }
           if (url.pathname === '/__panel/api/config/import') {
             if (payload.preview) return sendJson(res, 200, { diff: configDiff(cfg, payload.config || {}) });
-            const merged = deepMerge(cfg, payload.config || {});
+            const merged = deepMerge(cfg, redactConfig(payload.config || {}));
             Object.assign(cfg, merged); saveConfig(cfg);
             return sendJson(res, 200, { ok: true });
           }
@@ -921,20 +994,44 @@ export function createGateway(cfg) {
               orca: fs.existsSync(path.join(home, '.orca'))
                 || fs.existsSync(path.join(home, 'AppData', 'Roaming', 'orca')),
             };
-            if (payload.preset) applyPreset(cfg, payload.preset);
+            if (payload.preset) { applyPreset(cfg, payload.preset); saveConfig(cfg); }
             let test = null;
-            if (payload.test && cfg.models.length) test = await diagnostics(true);
+            if (payload.test && cfg.features.localCheck) test = await localCheck(createGateway, defaultConfig, cfg.features);
             return sendJson(res, 200, { detected, preset: cfg.preset, test });
           }
         }
         return gatewayError(res, 404, 'panel api not found');
       }
       if (url.pathname === '/' && cfg.features.panel) {
+        if (!panelAuthed) return gatewayError(res, 401, 'panel token required');
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(panelHtml);
       }
-      if (req.method === 'POST' && /\/(chat\/completions|responses|messages)$/.test(url.pathname)) {
-        const proto = url.pathname.endsWith('/messages') ? 'anthropic'
-          : url.pathname.endsWith('/responses') ? 'responses' : 'chat';
+      const pathname = url.pathname.replace(/\/$/, '');
+      const route = entrance(url, cfg.features, req.headers.accept);
+      const list = cfg.features.modelList && /^\/(?:v1\/)?models(?:\/[^/:]+)?$/.test(pathname);
+      const native = /\/(chat\/completions|responses|messages)$/.test(pathname);
+      const origin = req.headers.origin;
+      if ((route || list || native) && cfg.features.browserCors && origin && origin !== 'null'
+        && Array.isArray(cfg.browserOrigins) && cfg.browserOrigins.includes(origin)) {
+        res.setHeader('access-control-allow-origin', origin); res.setHeader('vary', 'Origin');
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204, { 'access-control-allow-methods': 'GET, POST',
+            'access-control-allow-headers': 'Content-Type, Authorization, X-Client-Type, X-Client-Name, X-App-Name, X-Title, X-Session-Id, X-Api-Key, X-Goog-Api-Key, Anthropic-Version' });
+          return res.end();
+        }
+      }
+      if (req.method === 'GET' && list) {
+        const models = modelList(cfg.models);
+        if (pathname.endsWith('/models') && !pathname.includes('/models/')) return sendJson(res, 200, models);
+        let id;
+        try { id = decodeURIComponent(pathname.split('/').at(-1)); } catch { return gatewayError(res, 400, 'Invalid model name'); }
+        const model = models.data.find(m => m.id === id);
+        return model ? sendJson(res, 200, model) : gatewayError(res, 404, 'Model not found');
+      }
+      if (req.method === 'POST' && route) return await handleProxy(req, res, 'chat', route);
+      if (req.method === 'POST' && native) {
+        const proto = pathname.endsWith('/messages') ? 'anthropic'
+          : pathname.endsWith('/responses') ? 'responses' : 'chat';
         return await handleProxy(req, res, proto);
       }
       return gatewayError(res, 404, 'not found');
@@ -955,9 +1052,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   const cfgFile = process.argv[2] || path.join(__dirname, '..', 'config.json');
   const cfg = loadConfig(cfgFile);
-  if (!cfg.panelToken) cfg.panelToken = crypto.randomBytes(12).toString('hex');
+  cfg.requirePanelToken = true;
+  cfg.panelToken = process.env.AGENT_GATEWAY_PANEL_TOKEN || cfg.panelToken;
   const { server } = createGateway(cfg);
   server.listen(cfg.port, '127.0.0.1', () => {
-    log(`agent-gateway listening http://127.0.0.1:${cfg.port} panel http://127.0.0.1:${cfg.port}/__panel?token=${cfg.panelToken} models=${cfg.models.map(m => m.name).join(',') || '(none configured)'}`);
+    log(`agent-gateway listening http://127.0.0.1:${cfg.port} models=${cfg.models.map(m => m.name).join(',') || '(none configured)'}`);
+    if (process.stdout.isTTY) console.log(`Panel: http://127.0.0.1:${cfg.port}/__panel?token=${encodeURIComponent(cfg.panelToken)}`);
   });
 }

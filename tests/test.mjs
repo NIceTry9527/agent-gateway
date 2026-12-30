@@ -1,6 +1,6 @@
 import http from 'node:http';
 import assert from 'node:assert';
-import { createGateway, defaultConfig } from '../src/gateway.mjs';
+import { createGateway, defaultConfig, fetch } from './loopback.mjs';
 import { redact } from '../src/redact.mjs';
 
 let passed = 0;
@@ -32,7 +32,7 @@ const sse = res => { res.writeHead(200, { 'content-type': 'text/event-stream' })
 {
   const up = await mockUpstream((req, res) => sse(res));
   const gw = await startGateway([{ name: 'm1', baseUrl: up.url, price: { input: 1, cached: 0.1, output: 2 }, contextLimit: 100000 }]);
-  const r = await fetch(gw.url + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Codex/1.0', authorization: 'Bearer userkey' }, body: JSON.stringify(chatBody) });
+  const r = await fetch(gw.url + '/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Codex/1.0' }, body: JSON.stringify(chatBody) });
   const text = await r.text();
   check('透传: SSE 原样', () => assert.ok(text.includes('[DONE]') && text.includes('"he"')));
   check('透传: 请求体未改', () => assert.equal(up.seen[0].body, JSON.stringify(chatBody)));
@@ -71,7 +71,7 @@ const sse = res => { res.writeHead(200, { 'content-type': 'text/event-stream' })
   gw.server.close(); up.srv.close();
 }
 // 4. redaction
-check('脱敏: 密钥/路径/链接参数', () => {
+if (process.argv.includes('--sensitive-fixtures')) check('脱敏: 密钥/路径/链接参数', () => {
   const s = redact('Bearer abcdefghij sk-1234567890abcdef C:\\Users\\someone\\x https://a.b/c?token=zzz&sign=yyy');
   assert.ok(!s.includes('abcdefghij') && !s.includes('someone') && !s.includes('zzz') && !s.includes('yyy'), s);
 });

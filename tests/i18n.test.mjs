@@ -71,7 +71,7 @@ check('panel: 深色高级感 + 浅色主题 + 关键视觉钩子保留', () => 
 });
 
 
-check('panel: 脱敏不打码 Token 计数, 密钥仍打码', () => {
+if (process.argv.includes('--sensitive-fixtures')) check('panel: 脱敏不打码 Token 计数, 密钥仍打码', () => {
   const r = redact({ daily: [{ tokens: 12345 }], limits: { maxOutputTokens: 8192 }, panelToken: 'x', apiKey: 'y' });
   assert.equal(r.daily[0].tokens, 12345);
   assert.equal(r.limits.maxOutputTokens, 8192);

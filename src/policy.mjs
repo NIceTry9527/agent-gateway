@@ -35,14 +35,13 @@ export function capEffort(effort, max) {
 }
 
 // Apply output cap + reasoning cap in-place on a cloned body. Returns applied notes.
-export function applyLimits(body, cfg, model, conv) {
+export function applyLimits(body, cfg, model, conv, protocol = 'chat') {
   const notes = [];
   const cap = Math.min(...[cfg.limits?.maxOutputTokens, model?.maxOutputTokens, conv?.maxOutputTokens].filter(v => v > 0));
   if (cfg.features.outputLimit && Number.isFinite(cap)) {
-    for (const k of ['max_tokens', 'max_output_tokens', 'max_completion_tokens']) {
-      if (body[k] == null || body[k] > cap) { if (body[k] !== cap) notes.push('output-cap'); body[k] = cap; }
-    }
-    if (body.max_tokens == null && body.max_output_tokens == null) { body.max_tokens = cap; notes.push('output-cap'); }
+    const k = protocol === 'responses' ? 'max_output_tokens'
+      : protocol === 'chat' && body.max_completion_tokens != null ? 'max_completion_tokens' : 'max_tokens';
+    if (body[k] == null || body[k] > cap) { body[k] = cap; notes.push('output-cap'); }
   }
   const maxEffort = cfg.limits?.reasoningEffortMax;
   if (cfg.features.outputLimit && maxEffort) {

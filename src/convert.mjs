@@ -30,7 +30,8 @@ export function anthropicToChat(b) {
   if (b.top_p != null) out.top_p = b.top_p;
   if (b.stop_sequences) out.stop = b.stop_sequences;
   if (b.tools) out.tools = b.tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
-  if (b.tool_choice) out.tool_choice = b.tool_choice.type === 'tool' ? { type: 'function', function: { name: b.tool_choice.name } } : (b.tool_choice.type === 'any' ? 'required' : 'auto');
+  if (b.tool_choice) out.tool_choice = b.tool_choice.type === 'tool' ? { type: 'function', function: { name: b.tool_choice.name } } : ({ any: 'required', none: 'none' }[b.tool_choice.type] || 'auto');
+  if (b.output_config?.format?.type === 'json_schema') out.response_format = { type: 'json_schema', json_schema: { name: 'result', schema: b.output_config.format.schema } };
   if (b.metadata?.user_id) out.user = b.metadata.user_id;
   return out;
 }
@@ -63,7 +64,9 @@ export function chatToAnthropic(b) {
   if (b.tools) out.tools = b.tools.filter(t => t.type === 'function').map(t => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters || { type: 'object', properties: {} } }));
   if (b.tool_choice && typeof b.tool_choice === 'object') out.tool_choice = { type: 'tool', name: b.tool_choice.function?.name };
   else if (b.tool_choice === 'required') out.tool_choice = { type: 'any' };
+  else if (b.tool_choice === 'none') out.tool_choice = { type: 'none' };
   else if (b.tool_choice) out.tool_choice = { type: 'auto' };
+  if (b.response_format?.type === 'json_schema') out.output_config = { format: { type: 'json_schema', schema: b.response_format.json_schema.schema } };
   return out;
 }
 
@@ -82,9 +85,9 @@ export function responsesToChat(b) {
       else {
         for (const p of item.content || []) {
           if (p.type === 'input_text' || p.type === 'output_text' || p.type === 'text') parts.push({ type: 'text', text: p.text });
-          else if (p.type === 'input_image') parts.push({ type: 'image_url', image_url: { url: p.image_url } });
+          else if (p.type === 'input_image') parts.push({ type: 'image_url', image_url: { url: p.image_url, detail: p.detail } });
         }
-        if (parts.length) messages.push({ role: item.role, content: parts.length === 1 ? parts[0].text : parts });
+        if (parts.length) messages.push({ role: item.role, content: parts.length === 1 && parts[0].type === 'text' ? parts[0].text : parts });
       }
     }
   }
@@ -93,7 +96,12 @@ export function responsesToChat(b) {
   if (b.temperature != null) out.temperature = b.temperature;
   if (b.top_p != null) out.top_p = b.top_p;
   if (b.reasoning?.effort) out.reasoning_effort = b.reasoning.effort;
-  if (b.tools) out.tools = b.tools.filter(t => t.type === 'function').map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } }));
+  const format = b.text?.format;
+  if (format?.type === 'json_schema') {
+    const { type, ...json_schema } = format; out.response_format = { type, json_schema };
+  } else if (format) out.response_format = format;
+  if (b.tools) out.tools = b.tools.filter(t => t.type === 'function').map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters, strict: t.strict } }));
+  if (b.parallel_tool_calls != null) out.parallel_tool_calls = b.parallel_tool_calls;
   if (b.tool_choice) out.tool_choice = typeof b.tool_choice === 'object' && b.tool_choice.name ? { type: 'function', function: { name: b.tool_choice.name } } : b.tool_choice;
   return out;
 }
@@ -106,7 +114,7 @@ export function chatToResponses(b) {
     const content = [];
     if (Array.isArray(m.content)) for (const p of m.content) {
       if (p.type === 'text') content.push({ type: m.role === 'assistant' ? 'output_text' : 'input_text', text: p.text });
-      else if (p.type === 'image_url') content.push({ type: 'input_image', image_url: p.image_url?.url });
+      else if (p.type === 'image_url') content.push({ type: 'input_image', image_url: p.image_url?.url, detail: p.image_url?.detail });
     } else if (m.content) content.push({ type: m.role === 'assistant' ? 'output_text' : 'input_text', text: String(m.content) });
     if (content.length) input.push({ role: m.role, content });
     for (const tc of m.tool_calls || []) input.push({ type: 'function_call', call_id: tc.id, name: tc.function?.name, arguments: tc.function?.arguments || '{}' });
@@ -117,7 +125,10 @@ export function chatToResponses(b) {
   if (b.temperature != null) out.temperature = b.temperature;
   if (b.top_p != null) out.top_p = b.top_p;
   if (b.reasoning_effort) out.reasoning = { effort: b.reasoning_effort };
-  if (b.tools) out.tools = b.tools.filter(t => t.type === 'function').map(t => ({ type: 'function', name: t.function.name, description: t.function.description, parameters: t.function.parameters }));
+  if (b.response_format) out.text = { format: b.response_format.type === 'json_schema'
+    ? { type: 'json_schema', ...b.response_format.json_schema } : b.response_format };
+  if (b.tools) out.tools = b.tools.filter(t => t.type === 'function').map(t => ({ type: 'function', name: t.function.name, description: t.function.description, parameters: t.function.parameters, strict: t.function.strict }));
+  if (b.parallel_tool_calls != null) out.parallel_tool_calls = b.parallel_tool_calls;
   if (b.tool_choice && typeof b.tool_choice === 'object') out.tool_choice = { type: 'function', name: b.tool_choice.function?.name };
   else if (b.tool_choice) out.tool_choice = b.tool_choice;
   return out;
@@ -151,8 +162,16 @@ export function normalizeResponse(obj, proto) {
     const msg = obj?.choices?.[0]?.message || {};
     out.text = textOf(msg.content) || (typeof msg.content === 'string' ? msg.content : '');
     for (const tc of msg.tool_calls || []) out.toolCalls.push({ id: tc.id, name: tc.function?.name, arguments: tc.function?.arguments || '{}' });
-    out.finish = obj?.choices?.[0]?.finish_reason || 'stop';
+    if (!out.toolCalls.length && msg.function_call) out.toolCalls.push({ id: 'call_0', name: msg.function_call.name, arguments: msg.function_call.arguments || '{}' });
+    const finish = obj?.choices?.[0]?.finish_reason;
+    out.finish = finish === 'function_call' ? 'tool_calls' : finish || (out.toolCalls.length ? 'tool_calls' : 'stop');
     if (obj?.usage) out.usage = { input: obj.usage.prompt_tokens || 0, cached: obj.usage.prompt_tokens_details?.cached_tokens || 0, output: obj.usage.completion_tokens || 0, reasoning: obj.usage.completion_tokens_details?.reasoning_tokens || 0 };
+  }
+  if (out.usage) {
+    const u = obj.usage;
+    const charge = u.cost ?? u.total_cost ?? u.charge ?? u.user_charge ?? obj.cost;
+    if (charge != null) out.usage.actualCharge = charge;
+    if (proto === 'chat') out.usage.cached = u.prompt_tokens_details?.cached_tokens ?? u.cached_tokens ?? 0;
   }
   return out;
 }
@@ -185,6 +204,7 @@ export function renderResponse(n, proto, model) {
 export class StreamTranslator {
   constructor(from, to, model) {
     this.from = from; this.to = to; this.model = model; this.buf = '';
+    this.callIds = new Map(); this.complete = false;
     this.text = ''; this.toolCalls = []; this.usage = null; this.finish = null; this.started = false; this.blockIdx = -1; this.toolState = new Map();
   }
   #emit(event, data) {
@@ -193,6 +213,7 @@ export class StreamTranslator {
     return `data: ${JSON.stringify(data)}\n\n`;
   }
   #start() {
+    if (this.to === 'normalized') return '';
     if (this.started) return ''; this.started = true;
     if (this.to === 'anthropic') return this.#emit('message_start', { type: 'message_start', message: { id: 'msg_gw', type: 'message', role: 'assistant', model: this.model, content: [], stop_reason: null, usage: { input_tokens: 0, output_tokens: 0 } } });
     if (this.to === 'responses') return this.#emit('response.created', { type: 'response.created', response: { id: 'resp_gw', object: 'response', model: this.model, status: 'in_progress', output: [] } });
@@ -200,6 +221,7 @@ export class StreamTranslator {
   }
   #textDelta(t) {
     if (!t) return ''; this.text += t; let out = this.#start();
+    if (this.to === 'normalized') return t;
     if (this.to === 'anthropic') {
       if (this.blockIdx < 0) { this.blockIdx = 0; out += this.#emit('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }); }
       out += this.#emit('content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: t } });
@@ -213,6 +235,7 @@ export class StreamTranslator {
     if (!tc) { tc = { id, name: name || '', arguments: '' }; this.toolCalls.push(tc); }
     if (name) tc.name = name;
     tc.arguments += argsDelta || '';
+    if (this.to === 'normalized') return '';
     const idx = this.toolCalls.indexOf(tc);
     if (this.to === 'anthropic') {
       const bi = idx + 1;
@@ -227,16 +250,17 @@ export class StreamTranslator {
     return out;
   }
   feed(chunkText) {
-    this.buf += chunkText; let out = '';
+    this.buf = (this.buf + chunkText).replace(/\r\n/g, '\n'); let out = '';
     let sep;
     while ((sep = this.buf.indexOf('\n\n')) >= 0) {
       const block = this.buf.slice(0, sep); this.buf = this.buf.slice(sep + 2);
-      const dataLine = block.split('\n').find(l => l.startsWith('data:'));
-      if (!dataLine) continue;
-      const data = dataLine.slice(5).trim();
-      if (data === '[DONE]') continue;
-      let obj; try { obj = JSON.parse(data); } catch { continue; }
+      const data = block.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('\n');
+      if (!data) continue;
+      if (data === '[DONE]') { this.complete = true; continue; }
+      let obj; try { obj = JSON.parse(data); } catch (err) { if (this.to === 'normalized') throw err; continue; }
+      if (obj.error || obj.type === 'error' || obj.type === 'response.failed') throw new Error('Upstream stream error');
       out += this.#handle(obj);
+      if (this.finish || obj.type === 'message_stop') this.complete = true;
     }
     return out;
   }
@@ -244,31 +268,49 @@ export class StreamTranslator {
     let out = '';
     if (this.from === 'chat') {
       const d = obj.choices?.[0]?.delta || {};
-      if (d.content) out += this.#textDelta(d.content);
-      for (const tc of d.tool_calls || []) out += this.#toolDelta(tc.id || ('call_' + (tc.index ?? 0)), tc.function?.name, tc.function?.arguments || '');
-      if (obj.choices?.[0]?.finish_reason) this.finish = obj.choices[0].finish_reason;
-      if (obj.usage) this.usage = { input: obj.usage.prompt_tokens || 0, cached: obj.usage.prompt_tokens_details?.cached_tokens || 0, output: obj.usage.completion_tokens || 0 };
+      if (d.content) out += this.#textDelta(textOf(d.content));
+      if (d.function_call) out += this.#toolDelta('call_0', d.function_call.name, d.function_call.arguments);
+      for (const tc of d.tool_calls || []) {
+        const index = tc.index ?? 0;
+        if (tc.id) this.callIds.set(index, tc.id);
+        out += this.#toolDelta(this.callIds.get(index) || `call_${index}`, tc.function?.name, tc.function?.arguments || '');
+      }
+      if (obj.choices?.[0]?.finish_reason) this.finish = obj.choices[0].finish_reason === 'function_call' ? 'tool_calls' : obj.choices[0].finish_reason;
+      if (obj.usage) this.usage = normalizeResponse(obj, 'chat').usage;
     } else if (this.from === 'anthropic') {
-      if (obj.type === 'content_block_start' && obj.content_block?.type === 'tool_use') out += this.#toolDelta(obj.content_block.id, obj.content_block.name, '');
+      if (obj.type === 'content_block_start' && obj.content_block?.type === 'tool_use') {
+        this.callIds.set(obj.index, obj.content_block.id);
+        out += this.#toolDelta(obj.content_block.id, obj.content_block.name, '');
+      }
       else if (obj.type === 'content_block_delta' && obj.delta?.type === 'text_delta') out += this.#textDelta(obj.delta.text);
       else if (obj.type === 'content_block_delta' && obj.delta?.type === 'input_json_delta') {
-        const tc = this.toolCalls[this.toolCalls.length - 1]; if (tc) out += this.#toolDelta(tc.id, null, obj.delta.partial_json);
+        const id = this.callIds.get(obj.index); if (id) out += this.#toolDelta(id, null, obj.delta.partial_json);
       } else if (obj.type === 'message_delta') {
         this.finish = obj.delta?.stop_reason === 'tool_use' ? 'tool_calls' : obj.delta?.stop_reason === 'max_tokens' ? 'length' : 'stop';
-        if (obj.usage) this.usage = { input: this.usage?.input || 0, cached: this.usage?.cached || 0, output: obj.usage.output_tokens || 0 };
+        if (obj.usage) this.usage = { input: 0, cached: 0, ...this.usage, output: obj.usage.output_tokens || 0 };
       } else if (obj.type === 'message_start' && obj.message?.usage) {
-        const u = obj.message.usage; this.usage = { input: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0), cached: u.cache_read_input_tokens || 0, output: 0 };
+        this.usage = normalizeResponse(obj.message, 'anthropic').usage;
       }
     } else if (this.from === 'responses') {
       if (obj.type === 'response.output_text.delta') out += this.#textDelta(obj.delta);
-      else if (obj.type === 'response.output_item.added' && obj.item?.type === 'function_call') out += this.#toolDelta(obj.item.call_id || obj.item.id, obj.item.name, '');
+      else if (obj.type === 'response.output_item.added' && obj.item?.type === 'function_call') {
+        const id = obj.item.call_id || obj.item.id;
+        if (obj.output_index != null) this.callIds.set(obj.output_index, id);
+        if (obj.item.id) this.callIds.set(obj.item.id, id);
+        out += this.#toolDelta(id, obj.item.name, '');
+      }
       else if (obj.type === 'response.function_call_arguments.delta') {
-        const tc = this.toolCalls[this.toolCalls.length - 1]; if (tc) out += this.#toolDelta(tc.id, null, obj.delta);
+        const id = this.callIds.get(obj.item_id) || this.callIds.get(obj.output_index);
+        if (id) out += this.#toolDelta(id, null, obj.delta);
+      } else if (obj.type === 'response.function_call_arguments.done' || (obj.type === 'response.output_item.done' && obj.item?.type === 'function_call')) {
+        const id = obj.item?.call_id || this.callIds.get(obj.item_id) || this.callIds.get(obj.output_index) || obj.item?.id;
+        if (id && !this.toolCalls.find(t => t.id === id)?.arguments) out += this.#toolDelta(id, obj.item?.name || obj.name, obj.item?.arguments ?? obj.arguments);
       } else if (obj.type === 'response.completed' || obj.type === 'response.incomplete') {
         const n = normalizeResponse(obj.response, 'responses');
         this.usage = n.usage; this.finish = n.finish;
         if (!this.text && n.text) out += this.#textDelta(n.text);
-        for (const tc of n.toolCalls) if (!this.toolCalls.find(x => x.id === tc.id)) out += this.#toolDelta(tc.id, tc.name, tc.arguments);
+        for (const tc of n.toolCalls) if (!this.toolCalls.find(x => x.id === tc.id)?.arguments) out += this.#toolDelta(tc.id, tc.name, tc.arguments);
+        if (this.toolCalls.length && this.finish === 'stop') this.finish = 'tool_calls';
       }
     }
     return out;

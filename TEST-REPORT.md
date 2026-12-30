@@ -1,10 +1,10 @@
-# agent-gateway v0.5.1 测试报告
+# agent-gateway v0.6.0 测试报告
 
 日期：2026-12-30。环境：Linux，Node（零运行时依赖）。全部 mock 上游，零真实额度，未调用其他模型。
 
 ## 结果
 
-`npm test`：**181 项全部通过，0 失败**（原 167 项无回归 + 拆分规则/Orca 兼容 14 项）。
+`npm test`：**182 项全部通过，0 失败**（含新增兼容测试 25 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
 
 覆盖：
 - 透明透传：SSE 原样、请求体未改、UA 未改、无追踪头
@@ -46,3 +46,5 @@
 - 提示词优化（v0.5.0）：七类识别与手动纠正、理解度评分（模糊/指代/冲突/缺失按类型）、编程不建议改代码、一键应用 diff 与撤销、默认不改原文、确认后应用到后续请求
 - 子对话拆分（v0.5.0）：直接拆/讨论后拆识别、收敛信号、文字按主题与编程按文件拆、依赖标注、请求包导出不发送、确认后并行发送与汇总
 - 子对话拆分规则与 Orca 兼容（v0.5.1）：短活不拆（单轮问答/只查一行/不用工具并入主会话、多编号长需求不是短活）、相同提示词去重合并、同一文件范围合并、主题重叠警告、固定职责卡与范围外回主会话（checkScope）；Orca header/UA/metadata 识别工作区与标签（中文头 URL 编码解码）、经理/员工分工与 P1–P6 阶段解析、子任务映射经理/员工标签、Orca 导入清单导出、工作区分工视图分组；网关集成（Orca 会话按工作区/标签抓取、stats 分工视图、Orca 导出格式、短活分析不拆）
+
+- 通用兼容（v0.6.0，tests/compat.test.mjs 25 项）：Gemini 路由/generateContent/streamGenerateContent（SSE 与 JSON 数组帧）、system/参数/工具声明与函数往返/内联图片/JSON 模式/usage 元数据；Ollama /api/chat 非流式与 NDJSON 流式、/api/generate、options/format 转换、非法请求 400；/v1/models 列表/单查/未知 404；Chat 未知字段/function calling/JSON mode/图片透传；软件七类识别与统计（请求/费用/缓存率）、stats bySoftware；向导本地自检（mock 上游全入口）全过。全部 mock，零额度。
