@@ -1,0 +1,29 @@
+﻿# Creates an "Agent Gateway" shortcut on the Desktop that double-click
+# launches the gateway + panel app window (via "Agent Gateway.cmd").
+# Run it once: right-click > Run with PowerShell, or double-click
+# "Create Desktop Shortcut.cmd". Safe to re-run; it overwrites the .lnk.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$target = Join-Path $root 'Agent Gateway.cmd'
+if (-not (Test-Path $target)) { throw "Agent Gateway.cmd not found next to this script: $target" }
+
+$desktop = [Environment]::GetFolderPath('Desktop')
+$linkPath = Join-Path $desktop 'Agent Gateway.lnk'
+
+$shell = New-Object -ComObject WScript.Shell
+$link = $shell.CreateShortcut($linkPath)
+$link.TargetPath = $target
+$link.WorkingDirectory = $root
+$link.WindowStyle = 7   # minimized console
+$link.Description = 'Agent Gateway - start gateway and open panel app window'
+# Use the Edge icon when present so the shortcut looks like an app.
+$edge = @(
+  "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+  "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+  "$env:LOCALAPPDATA\Microsoft\Edge\Application\msedge.exe"
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if ($edge) { $link.IconLocation = "$edge,0" }
+$link.Save()
+
+Write-Host "Desktop shortcut created: $linkPath"
+Write-Host "桌面快捷方式已创建，双击即可打开面板。"

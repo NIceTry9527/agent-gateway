@@ -1,5 +1,15 @@
 # Changelog / 更新日志
 
+## v0.7.0 — 2026-12-30
+
+- 面板分区：监控墙一屏看完关键指标，费用对账/数据洞察/审计预检/优化与拆分/设置改为页签分区，点开才展开，记住上次选择；双视图、白/黑底、双语保留
+- 应用式打开：双击 `Agent Gateway.cmd` 按需启动网关并以 Edge 独立应用窗口打开面板，桌面快捷方式创建脚本，关窗口不杀网关；无托盘图标（零依赖限制）；panel-url.txt 兜底
+- 221 项自动化测试通过
+
+- Sectioned panel: overview fits one screen; Billing/Insights/Audit/Optimize/Settings are tabs, last section remembered; dual view, white/black theme and bilingual UI kept
+- App-style launch: double-click `Agent Gateway.cmd`, desktop shortcut creator, standalone Edge app window, closing it keeps the gateway running; no tray icon (zero-dependency limit); panel-url.txt fallback
+- 221 automated tests passed
+
 ## v0.6.1 — 2026-12-30
 
 ### English

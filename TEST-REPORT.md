@@ -1,10 +1,10 @@
-# agent-gateway v0.6.1 测试报告
+# agent-gateway v0.7.0 测试报告
 
 日期：2026-12-30。环境：Linux，Node（零运行时依赖）。全部 mock 上游，零真实额度，未调用其他模型。
 
 ## 结果
 
-`npm test`：**189 项全部通过，0 失败**（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
+`npm test`：**221 项全部通过，0 失败**（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
 
 覆盖：
 - 透明透传：SSE 原样、请求体未改、UA 未改、无追踪头
@@ -50,3 +50,6 @@
 - 通用兼容（v0.6.0，tests/compat.test.mjs 25 项）：Gemini 路由/generateContent/streamGenerateContent（SSE 与 JSON 数组帧）、system/参数/工具声明与函数往返/内联图片/JSON 模式/usage 元数据；Ollama /api/chat 非流式与 NDJSON 流式、/api/generate、options/format 转换、非法请求 400；/v1/models 列表/单查/未知 404；Chat 未知字段/function calling/JSON mode/图片透传；软件七类识别与统计（请求/费用/缓存率）、stats bySoftware；向导本地自检（mock 上游全入口）全过。全部 mock，零额度。
 
 - 面板令牌（v0.6.1，tests/panel-token.test.mjs 7 项）：panel-url.txt 在配置文件同目录生成且含完整令牌地址、无 token 访问面板返回双语 HTML 提示页、API 无 token 仍 JSON 401、带 token 可打开、config 固定 panelToken 沿用不随机覆盖且保存后保留、固定 token 可打开面板。
+
+- 面板分区（v0.7.0，tests/panel-sections.test.mjs 11 项）：页签顺序/ARIA、默认只展开监控墙、分区钩子齐全、localStorage 记忆、双语、无重复 id；headless Chromium 实测一屏与分区切换。
+- 应用式启动器（v0.7.0，tests/launcher.test.mjs 21 项）：端口探测、已运行不重复启动、panel-url 解析、Edge --app 参数、无 Edge 回退、快捷方式脚本；Windows 双击与 Edge 窗口待真机确认。

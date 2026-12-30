@@ -767,7 +767,7 @@ export function createGateway(cfg) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.6.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.7.0', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       mode: cfg.mode, preset: cfg.preset, privacy: cfg.privacy,
       debugUntil: cfg.privacy === 'debug' ? state.debugUntil : null,

@@ -12,9 +12,10 @@
   "scripts": {
     "purge": "node src/gateway.mjs purge",
     "start": "node --max-old-space-size=128 src/gateway.mjs",
+    "launch": "node src/launch.mjs",
     "statusline": "node src/statusline.mjs",
-    "test": "node tests/test.mjs && node tests/full.test.mjs && node tests/billing.test.mjs && node tests/i18n.test.mjs && node tests/insights-audit.test.mjs && node tests/prompt-optimizer.test.mjs && node tests/splitter.test.mjs && node tests/optimizer-splitter.test.mjs && node tests/orca-split-rules.test.mjs && node tests/compat.test.mjs && node tests/panel-token.test.mjs"
+    "test": "node tests/test.mjs && node tests/full.test.mjs && node tests/billing.test.mjs && node tests/i18n.test.mjs && node tests/insights-audit.test.mjs && node tests/prompt-optimizer.test.mjs && node tests/splitter.test.mjs && node tests/optimizer-splitter.test.mjs && node tests/orca-split-rules.test.mjs && node tests/compat.test.mjs && node tests/panel-token.test.mjs && node tests/launcher.test.mjs && node tests/panel-sections.test.mjs"
   },
   "type": "module",
-  "version": "0.6.1"
+  "version": "0.7.0"
 }

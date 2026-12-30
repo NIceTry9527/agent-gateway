@@ -34,7 +34,7 @@
 --shadow-lift:0 2px 4px rgba(0,0,0,.05),0 18px 40px -14px rgba(0,0,0,.22)}
 *{box-sizing:border-box}
 html{scrollbar-color:var(--border-strong) transparent}
-body{margin:0;padding:26px 28px 44px;color:var(--text);
+body{margin:0;padding:16px 28px 24px;color:var(--text);
 font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
 background:var(--bg);min-height:100vh;-webkit-font-smoothing:antialiased}
 ::selection{background:rgba(0,122,255,.25)}
@@ -43,7 +43,7 @@ background:var(--bg);min-height:100vh;-webkit-font-smoothing:antialiased}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .wrap{max-width:1460px;margin:0 auto}
 /* ---- top brand bar ---- */
-.topbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;margin-bottom:16px;
+.topbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 18px;margin-bottom:10px;
 background:var(--card);border:1px solid var(--border);border-radius:24px;box-shadow:var(--shadow);
 position:relative;overflow:hidden}
 
@@ -256,6 +256,36 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
 .software td,.software th{padding:7px 9px}.software td:first-child i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
 .software .meter{display:inline-block;vertical-align:middle;background:var(--inset);height:5px;width:55px;margin-right:8px;border-radius:4px;overflow:hidden}
 .software .meter b{display:block;height:100%;background:var(--green)}
+
+/* ---- section tabs: overview one screen, the rest on demand ---- */
+.section-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:5px;margin-bottom:10px;background:var(--card);
+border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);position:sticky;top:10px;z-index:30}
+.section-tabs button{border:0;border-radius:11px;padding:7px 18px;font-weight:700;background:transparent;
+color:var(--muted);box-shadow:none;transition:all .3s var(--spring)}
+.section-tabs button:hover{color:var(--text);transform:none}
+.section-tabs button.on{background:var(--text);color:var(--bg)}
+.section-panel[hidden]{display:none}
+.section-panel{animation:rise .45s var(--spring) both}
+#section-overview .grid{gap:10px;margin-bottom:10px}
+#section-overview .grid .card{padding:10px 14px 9px}
+#section-overview .grid .card .spark{height:22px;margin-top:5px}
+#section-overview .card{padding:14px;margin-bottom:10px}
+#section-overview .wide{gap:10px;margin-bottom:10px}
+#section-overview .wide .card{margin-bottom:0}
+.overview-charts canvas{height:124px}
+.overview-charts .legend{margin-top:6px}
+.overview-charts .legend span{font-size:11.5px;padding:2px 9px 2px 7px}
+.overview-charts .chart-note{margin-top:6px;font-size:11.5px}
+#softwareTable{max-height:178px;overflow:auto}
+.overview-summary #convs,.overview-summary #models{max-height:112px;overflow:auto}
+#section-overview .card>.k{margin-bottom:8px}
+.preset-card{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.preset-card>.k{margin:0}.preset-card .toolbar{flex:1}
+#section-overview .dots{padding:6px 0 8px}
+#section-overview .swipe-hint{margin:-2px 0 4px}
+.overview-summary .conv{padding:7px 11px}
+.overview-summary .model-row{padding:8px 11px;margin-bottom:7px}
+@media(max-width:760px){.section-tabs button{padding:7px 11px}.overview-charts canvas{height:160px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <div class="wrap">
@@ -273,11 +303,20 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  </div>
 </header>
 <div id="debugbar" data-i18n="debugBar">⚠ 调试隐私模式已开启：完整请求/响应正在记录，将自动切回严格模式。</div>
+<nav class="section-tabs" id="sectionTabs" role="tablist" aria-label="Sections">
+ <button type="button" role="tab" id="sectionTab-overview" data-section="overview" aria-controls="section-overview" aria-selected="true" data-i18n="secOverview">监控墙</button>
+ <button type="button" role="tab" id="sectionTab-billing" data-section="billing" aria-controls="section-billing" aria-selected="false" tabindex="-1" data-i18n="secBilling">费用对账</button>
+ <button type="button" role="tab" id="sectionTab-insights" data-section="insights" aria-controls="section-insights" aria-selected="false" tabindex="-1" data-i18n="secInsights">数据洞察</button>
+ <button type="button" role="tab" id="sectionTab-audit" data-section="audit" aria-controls="section-audit" aria-selected="false" tabindex="-1" data-i18n="secAudit">审计预检</button>
+ <button type="button" role="tab" id="sectionTab-optimize" data-section="optimize" aria-controls="section-optimize" aria-selected="false" tabindex="-1" data-i18n="secOptimize">优化与拆分</button>
+ <button type="button" role="tab" id="sectionTab-settings" data-section="settings" aria-controls="section-settings" aria-selected="false" tabindex="-1" data-i18n="secSettings">设置</button>
+</nav>
+<section class="section-panel" id="section-overview" data-section-panel="overview" role="tabpanel" aria-labelledby="sectionTab-overview">
 <div class="viewport" id="viewport"><div class="track" id="track">
 <section class="view" id="viewMonitor" aria-label="Monitor">
 <div class="grid" id="kpis"></div>
 
-<div class="card"><div class="k" data-i18n="presetModeRange">预设档位 / 模式 / 时间范围</div>
+<div class="card preset-card"><div class="k" data-i18n="presetModeRange">预设档位 / 模式 / 时间范围</div>
  <div class="toolbar">
  <span class="seg"><button data-preset="saver" data-i18n="presetSaver">省钱</button><button data-preset="balanced" data-i18n="presetBalanced">均衡</button><button data-preset="speed" data-i18n="presetSpeed">极速</button></span>
  <span id="presetName" class="muted"></span><span class="spacer"></span>
@@ -288,7 +327,7 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  </div>
 </div>
 
-<div class="wide">
+<div class="wide overview-charts">
  <div class="card"><div class="k" data-i18n="chartTokens">Token 构成</div><canvas id="pieTokens"></canvas><div id="pieTokensLegend" class="legend muted"></div></div>
  <div class="card"><div class="k" data-i18n="chartCostByModel">费用按模型</div><canvas id="pieCost"></canvas><div id="pieCostLegend" class="legend muted"></div></div>
  <div class="card"><div class="k" data-i18n="chartContext">上下文构成</div><canvas id="pieCtx"></canvas><div id="pieCtxLegend" class="legend muted"></div></div>
@@ -297,96 +336,11 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
  <div class="card"><div class="k" data-i18n="chartBars">每日 Token 与费用 / 每模型请求次数</div><canvas id="bars"></canvas><div class="chart-note" id="barsLegend"></div></div>
  <div class="card software"><div class="k" data-i18n="softwareTitle">软件分类</div><div class="table-wrap" id="softwareTable"></div><div class="chart-note" data-i18n="softwareNote">缓存率按输入量加权；费用仅供参考。</div></div>
 </div>
-
-<div class="wide">
+<div class="wide overview-summary">
  <div class="card"><div class="k" data-i18n="conversations">对话（点选切换）</div><div id="convs"></div></div>
  <div class="card"><div class="k" data-i18n="modelQueue">模型队列（拖拽排序）</div><div id="models"></div></div>
- <div class="card"><div class="k" data-i18n="features">功能开关（即时生效）</div><div id="features"></div>
-  <div class="policy-row">
-   <label><span data-i18n="concGlobal">全局并发</span> <input id="concGlobal" type="number" min="1" style="width:64px"></label>
-   <label><span data-i18n="maxOutput">输出上限</span> <input id="maxOut" type="number" min="0" style="width:84px"></label>
-   <label><span data-i18n="dailyBudget">日预算$</span> <input id="dailyBudget" type="number" min="0" step="0.1" style="width:76px"></label>
-   <button id="savePolicy" class="primary" data-i18n="savePolicy">保存策略</button>
-  </div>
-  <div class="muted" id="keepaliveInfo"></div>
- </div>
 </div>
-
-<div class="wide">
- <div class="card"><div class="k" data-i18n="billingTitle">费用对账（仅供参考）</div><div id="billingSummary" class="muted" data-i18n="noData">暂无数据</div>
-  <canvas id="diffLine"></canvas><div class="chart-note" data-i18n="diffTrend">差额走势（上游扣费 − 理论费用）· 实际计费规则以服务方说明为准</div></div>
- <div class="card"><div class="k" data-i18n="quotaTitle">额度与耗尽预测（仅供参考）</div><div id="quotas" class="muted" data-i18n="quotaUnconfigured">未配置额度（模型配置 quota.total 或 quota.balance）</div>
-  <div id="rpmInfo" style="margin-top:8px"></div></div>
- <div class="card"><div class="k" data-i18n="suggestionsTitle">用量建议</div><div id="suggestions" class="muted" data-i18n="noSuggestions">暂无建议</div></div>
-</div>
-
-<div class="wide">
- <div class="card"><div class="k" data-i18n="cacheEcoTitle">缓存经济学（仅供参考）</div><div id="cacheEco" class="mini muted"></div></div>
- <div class="card"><div class="k" data-i18n="latencyTitle">延迟分布 P50 / P95</div><div id="latency" class="mini muted"></div></div>
- <div class="card"><div class="k" data-i18n="errorTitle">错误画像</div><div id="errors" class="mini muted"></div></div>
-</div>
-<div class="wide">
- <div class="card"><div class="k" data-i18n="contextHealthTitle">上下文健康</div><div id="ctxHealth" class="mini muted"></div></div>
- <div class="card"><div class="k" data-i18n="forecastTitle">费用预测与对话排行（仅供参考）</div><div id="costForecast" class="mini muted"></div></div>
- <div class="card"><div class="k" data-i18n="modelCompareTitle">模型对比</div><div class="table-wrap"><table id="modelCompare"></table></div></div>
-</div>
-<div class="card"><div class="k"><span data-i18n="auditTitle">审计预检（本地自查，仅供参考）</span> <span id="auditBadge" class="chip" style="display:none"></span></div>
- <div class="toolbar" style="margin-bottom:10px">
-  <label style="font-size:15px;font-weight:600"><input type="checkbox" id="auditEnabled"> <span data-i18n="auditEnable">开启审计预检（默认关闭）</span></label>
-  <span id="auditState" class="chip"></span>
- </div>
- <div class="toolbar" style="margin-bottom:10px">
-  <label><input type="checkbox" id="redactionEnabled"> <span data-i18n="redactionEnable">脱敏层：密钥/个人信息自动脱敏（独立开关）</span></label>
-  <label><input type="checkbox" id="redactionSecret"> <span data-i18n="auditCat_secret">密钥误发</span></label>
-  <label><input type="checkbox" id="redactionPii"> <span data-i18n="auditCat_pii">个人信息</span></label>
- </div>
- <div id="auditOff" class="muted" style="margin-bottom:10px" data-i18n="auditOffNote">审计预检未开启：不扫描、不拦截、零开销。脱敏层是独立开关，审计关闭时密钥与个人信息仍会自动脱敏（除非单独关掉脱敏层）。需要时勾选上方开关开启。</div>
- <div id="auditBody">
- <div class="toolbar" style="margin-bottom:10px">
-  <label><span data-i18n="auditDefaultMode">默认策略处置模式</span> <select id="auditMode"><option value="remind" data-i18n="auditRemind">仅提醒</option><option value="block" data-i18n="auditBlock">拦截待确认</option><option value="redact" data-i18n="auditRedact">自动脱敏后发送</option><option value="disconnect" data-i18n="auditDisconnect">撞审计就断开</option></select></label>
-  <span id="auditCats"></span>
- </div>
- <div class="k" data-i18n="auditPolicyTitle">按厂家 / 模型策略（各厂家与模型安全策略不同，具体情况具体分析）</div>
- <div id="auditPerModel" class="mini muted" style="margin-bottom:10px"></div>
- <div class="toolbar" style="margin-bottom:10px">
-  <label><span data-i18n="auditPolicyModel">模型</span> <select id="auditPolicyModel"></select></label>
-  <label><span data-i18n="auditPolicyPreset">策略模板</span> <select id="auditPolicyPreset"></select></label>
-  <label><span data-i18n="auditMode">处置模式</span> <select id="auditPolicyMode"><option value="" data-i18n="auditPolicyInherit">随模板/默认</option><option value="remind" data-i18n="auditRemind">仅提醒</option><option value="block" data-i18n="auditBlock">拦截待确认</option><option value="redact" data-i18n="auditRedact">自动脱敏后发送</option><option value="disconnect" data-i18n="auditDisconnect">撞审计就断开</option></select></label>
-  <label><span data-i18n="auditMaxChars">超长阈值(字)</span> <input id="auditPolicyMaxChars" type="number" min="1000" step="1000" style="width:110px"></label>
-  <button id="auditApplyModel" class="primary" data-i18n="auditApplyModel">应用到该模型</button>
-  <button id="auditApplyProvider" data-i18n="auditApplyProvider">应用到该厂家</button>
-  <button id="auditClearPolicy" data-i18n="auditClearPolicy">清除该模型/厂家策略</button>
- </div>
- <div id="auditPresetNote" class="chart-note"></div>
- <div id="auditCounts" class="mini muted" style="margin-bottom:10px"></div>
- <div id="auditHits" class="muted"></div>
- </div>
- <div class="chart-note" data-i18n="auditNote">开启后发出前本地扫描疑似注入、密钥误发、个人信息、超长提示词与可能触发服务方审核的内容类型，按目标模型的生效策略（模型专属 &gt; 厂家 &gt; 默认）处置；模板只调整本地提醒/拦截/脱敏/断开的严格程度，仅供参考，以各厂家说明为准。不联网、不上报，只保存脱敏片段。</div>
-</div>
-
-<div class="card"><div class="k"><span data-i18n="optTitle">提示词优化与子对话拆分（本地分析，仅建议）</span> <span id="optBadge" class="chip" style="display:none"></span></div>
- <div class="toolbar" style="margin-bottom:10px">
-  <label><span data-i18n="optType">识别类型</span> <select id="optType"></select></label>
-  <label><input type="checkbox" id="optApply"> <span data-i18n="optApply">确认后应用到后续请求（默认关）</span></label>
-  <button id="optAnalyze" class="primary" data-i18n="optAnalyze">分析</button>
-  <button id="optApplyPreview" data-i18n="optApplyPreview">一键应用预览（看 diff）</button>
-  <button id="optExportSplit" data-i18n="optExportSplit">导出子对话请求包</button>
-  <button id="optExportOrca" data-i18n="optExportOrca">导出 Orca 导入清单</button>
-  <button id="optSendSplit" data-i18n="optSendSplit">确认拆分并并行发送</button>
- </div>
- <textarea id="optText" rows="5" style="width:100%;box-sizing:border-box" data-i18n-ph="optPlaceholder" placeholder="粘贴提示词分析；不填则显示最近一次请求的分析（不保存原文）"></textarea>
- <div id="optResult" class="mini muted" style="margin-top:10px"></div>
- <div id="optDiff" class="mini" style="margin-top:8px;white-space:pre-wrap"></div>
- <div class="chart-note" data-i18n="optNote">本地规则分析：先分类型（文字润色/首稿/结构/翻译摘要、编程、数据、工具）再看模型能不能理解；默认只给建议不改原文，一键应用只做结构标注/去重/动态后置，可撤销。子对话拆分分直接拆与讨论后拆，默认预览确认，不自动拆。</div>
-</div>
-
-<div class="card"><div class="k"><span data-i18n="requestsTitle">请求明细（点击行看费用明细）</span>
- <select id="reqFilter"><option value="" data-i18n="filterAll">全部</option><option value="cache-drop" data-i18n="filterCacheDrop">掉缓存</option><option value="switched" data-i18n="filterSwitched">换模型</option><option value="compressed" data-i18n="filterCompressed">压缩</option><option value="failed" data-i18n="filterFailed">失败</option></select>
- <button id="exportReqs" data-i18n="exportRedacted">导出（脱敏）</button></div>
- <div class="table-wrap"><table id="reqs"></table></div></div>
-
 </section>
-
 <section class="view" id="viewRing" aria-label="Rings">
  <div class="ring-grid stagger" id="ringGrid">
   <div class="card ring-card"><div class="k" data-i18n="ringTitle">核心圆环</div>
@@ -429,22 +383,114 @@ border-radius:18px;padding:14px;box-shadow:var(--shadow-lift);animation:pop .18s
   <div class="toolbar"><button id="ringToMonitor" data-i18n="viewMonitor">监控墙</button>
   <button id="ringDiagnose" data-i18n="diagnose">一键诊断</button>
   <button id="ringWizard" data-i18n="wizard">首次启动向导</button>
-  <button id="ringSettings" data-i18n="ringSettings">设置与清理（下方）</button></div>
+  <button id="ringSettings" data-i18n="ringSettings">设置与清理</button></div>
  </div>
 </section>
 </div></div>
 <div class="dots" id="dots"><button id="dot0" type="button" aria-label="Monitor"></button><button id="dot1" type="button" aria-label="Rings"></button></div>
 <div class="swipe-hint" data-i18n="swipeHint">横滑 / 方向键切换视图 · 双击空白处切换</div>
+</section>
+<section class="section-panel" id="section-billing" data-section-panel="billing" role="tabpanel" aria-labelledby="sectionTab-billing" hidden>
+<div class="wide">
+ <div class="card"><div class="k" data-i18n="billingTitle">费用对账（仅供参考）</div><div id="billingSummary" class="muted" data-i18n="noData">暂无数据</div>
+  <canvas id="diffLine"></canvas><div class="chart-note" data-i18n="diffTrend">差额走势（上游扣费 − 理论费用）· 实际计费规则以服务方说明为准</div></div>
+ <div class="card"><div class="k" data-i18n="quotaTitle">额度与耗尽预测（仅供参考）</div><div id="quotas" class="muted" data-i18n="quotaUnconfigured">未配置额度（模型配置 quota.total 或 quota.balance）</div>
+  <div id="rpmInfo" style="margin-top:8px"></div></div>
+ <div class="card"><div class="k" data-i18n="suggestionsTitle">用量建议</div><div id="suggestions" class="muted" data-i18n="noSuggestions">暂无建议</div></div>
+</div>
+<div class="card"><div class="k"><span data-i18n="requestsTitle">请求明细（点击行看费用明细）</span>
+ <select id="reqFilter"><option value="" data-i18n="filterAll">全部</option><option value="cache-drop" data-i18n="filterCacheDrop">掉缓存</option><option value="switched" data-i18n="filterSwitched">换模型</option><option value="compressed" data-i18n="filterCompressed">压缩</option><option value="failed" data-i18n="filterFailed">失败</option></select>
+ <button id="exportReqs" data-i18n="exportRedacted">导出（脱敏）</button></div>
+ <div class="table-wrap"><table id="reqs"></table></div></div>
+</section>
+<section class="section-panel" id="section-insights" data-section-panel="insights" role="tabpanel" aria-labelledby="sectionTab-insights" hidden>
+<div class="wide">
+ <div class="card"><div class="k" data-i18n="cacheEcoTitle">缓存经济学（仅供参考）</div><div id="cacheEco" class="mini muted"></div></div>
+ <div class="card"><div class="k" data-i18n="latencyTitle">延迟分布 P50 / P95</div><div id="latency" class="mini muted"></div></div>
+ <div class="card"><div class="k" data-i18n="errorTitle">错误画像</div><div id="errors" class="mini muted"></div></div>
+</div>
+<div class="wide">
+ <div class="card"><div class="k" data-i18n="contextHealthTitle">上下文健康</div><div id="ctxHealth" class="mini muted"></div></div>
+ <div class="card"><div class="k" data-i18n="forecastTitle">费用预测与对话排行（仅供参考）</div><div id="costForecast" class="mini muted"></div></div>
+ <div class="card"><div class="k" data-i18n="modelCompareTitle">模型对比</div><div class="table-wrap"><table id="modelCompare"></table></div></div>
+</div>
+<div class="card"><div class="k" data-i18n="eventsTitle">事件 / 异常通知</div><div id="events" class="muted"></div></div>
+</section>
+<section class="section-panel" id="section-audit" data-section-panel="audit" role="tabpanel" aria-labelledby="sectionTab-audit" hidden>
+<div class="card"><div class="k"><span data-i18n="auditTitle">审计预检（本地自查，仅供参考）</span> <span id="auditBadge" class="chip" style="display:none"></span></div>
+ <div class="toolbar" style="margin-bottom:10px">
+  <label style="font-size:15px;font-weight:600"><input type="checkbox" id="auditEnabled"> <span data-i18n="auditEnable">开启审计预检（默认关闭）</span></label>
+  <span id="auditState" class="chip"></span>
+ </div>
+ <div class="toolbar" style="margin-bottom:10px">
+  <label><input type="checkbox" id="redactionEnabled"> <span data-i18n="redactionEnable">脱敏层：密钥/个人信息自动脱敏（独立开关）</span></label>
+  <label><input type="checkbox" id="redactionSecret"> <span data-i18n="auditCat_secret">密钥误发</span></label>
+  <label><input type="checkbox" id="redactionPii"> <span data-i18n="auditCat_pii">个人信息</span></label>
+ </div>
+ <div id="auditOff" class="muted" style="margin-bottom:10px" data-i18n="auditOffNote">审计预检未开启：不扫描、不拦截、零开销。脱敏层是独立开关，审计关闭时密钥与个人信息仍会自动脱敏（除非单独关掉脱敏层）。需要时勾选上方开关开启。</div>
+ <div id="auditBody">
+ <div class="toolbar" style="margin-bottom:10px">
+  <label><span data-i18n="auditDefaultMode">默认策略处置模式</span> <select id="auditMode"><option value="remind" data-i18n="auditRemind">仅提醒</option><option value="block" data-i18n="auditBlock">拦截待确认</option><option value="redact" data-i18n="auditRedact">自动脱敏后发送</option><option value="disconnect" data-i18n="auditDisconnect">撞审计就断开</option></select></label>
+  <span id="auditCats"></span>
+ </div>
+ <div class="k" data-i18n="auditPolicyTitle">按厂家 / 模型策略（各厂家与模型安全策略不同，具体情况具体分析）</div>
+ <div id="auditPerModel" class="mini muted" style="margin-bottom:10px"></div>
+ <div class="toolbar" style="margin-bottom:10px">
+  <label><span data-i18n="auditPolicyModel">模型</span> <select id="auditPolicyModel"></select></label>
+  <label><span data-i18n="auditPolicyPreset">策略模板</span> <select id="auditPolicyPreset"></select></label>
+  <label><span data-i18n="auditMode">处置模式</span> <select id="auditPolicyMode"><option value="" data-i18n="auditPolicyInherit">随模板/默认</option><option value="remind" data-i18n="auditRemind">仅提醒</option><option value="block" data-i18n="auditBlock">拦截待确认</option><option value="redact" data-i18n="auditRedact">自动脱敏后发送</option><option value="disconnect" data-i18n="auditDisconnect">撞审计就断开</option></select></label>
+  <label><span data-i18n="auditMaxChars">超长阈值(字)</span> <input id="auditPolicyMaxChars" type="number" min="1000" step="1000" style="width:110px"></label>
+  <button id="auditApplyModel" class="primary" data-i18n="auditApplyModel">应用到该模型</button>
+  <button id="auditApplyProvider" data-i18n="auditApplyProvider">应用到该厂家</button>
+  <button id="auditClearPolicy" data-i18n="auditClearPolicy">清除该模型/厂家策略</button>
+ </div>
+ <div id="auditPresetNote" class="chart-note"></div>
+ <div id="auditCounts" class="mini muted" style="margin-bottom:10px"></div>
+ <div id="auditHits" class="muted"></div>
+ </div>
+ <div class="chart-note" data-i18n="auditNote">开启后发出前本地扫描疑似注入、密钥误发、个人信息、超长提示词与可能触发服务方审核的内容类型，按目标模型的生效策略（模型专属 &gt; 厂家 &gt; 默认）处置；模板只调整本地提醒/拦截/脱敏/断开的严格程度，仅供参考，以各厂家说明为准。不联网、不上报，只保存脱敏片段。</div>
+</div>
+</section>
+<section class="section-panel" id="section-optimize" data-section-panel="optimize" role="tabpanel" aria-labelledby="sectionTab-optimize" hidden>
+<div class="card"><div class="k"><span data-i18n="optTitle">提示词优化与子对话拆分（本地分析，仅建议）</span> <span id="optBadge" class="chip" style="display:none"></span></div>
+ <div class="toolbar" style="margin-bottom:10px">
+  <label><span data-i18n="optType">识别类型</span> <select id="optType"></select></label>
+  <label><input type="checkbox" id="optApply"> <span data-i18n="optApply">确认后应用到后续请求（默认关）</span></label>
+  <button id="optAnalyze" class="primary" data-i18n="optAnalyze">分析</button>
+  <button id="optApplyPreview" data-i18n="optApplyPreview">一键应用预览（看 diff）</button>
+  <button id="optExportSplit" data-i18n="optExportSplit">导出子对话请求包</button>
+  <button id="optExportOrca" data-i18n="optExportOrca">导出 Orca 导入清单</button>
+  <button id="optSendSplit" data-i18n="optSendSplit">确认拆分并并行发送</button>
+ </div>
+ <textarea id="optText" rows="5" style="width:100%;box-sizing:border-box" data-i18n-ph="optPlaceholder" placeholder="粘贴提示词分析；不填则显示最近一次请求的分析（不保存原文）"></textarea>
+ <div id="optResult" class="mini muted" style="margin-top:10px"></div>
+ <div id="optDiff" class="mini" style="margin-top:8px;white-space:pre-wrap"></div>
+ <div class="chart-note" data-i18n="optNote">本地规则分析：先分类型（文字润色/首稿/结构/翻译摘要、编程、数据、工具）再看模型能不能理解；默认只给建议不改原文，一键应用只做结构标注/去重/动态后置，可撤销。子对话拆分分直接拆与讨论后拆，默认预览确认，不自动拆。</div>
+</div>
+</section>
+<section class="section-panel" id="section-settings" data-section-panel="settings" role="tabpanel" aria-labelledby="sectionTab-settings" hidden>
+<div class="card"><div class="k" data-i18n="secSettings">设置</div>
+ <div class="toolbar"><button id="settingsWizardBtn" class="primary" data-i18n="wizard">接入向导</button>
+ <button id="settingsDiagnoseBtn" data-i18n="diagnose">一键诊断</button> <span id="settingsDiagOut" class="muted"></span></div>
+</div>
+ <div class="card"><div class="k" data-i18n="features">功能开关（即时生效）</div><div id="features"></div>
+  <div class="policy-row">
+   <label><span data-i18n="concGlobal">全局并发</span> <input id="concGlobal" type="number" min="1" style="width:64px"></label>
+   <label><span data-i18n="maxOutput">输出上限</span> <input id="maxOut" type="number" min="0" style="width:84px"></label>
+   <label><span data-i18n="dailyBudget">日预算$</span> <input id="dailyBudget" type="number" min="0" step="0.1" style="width:76px"></label>
+   <button id="savePolicy" class="primary" data-i18n="savePolicy">保存策略</button>
+  </div>
+  <div class="muted" id="keepaliveInfo"></div>
+ </div>
 <div class="card" id="settingsCard"><div class="k" data-i18n="configPrivacyCleanup">配置 / 隐私 / 清理</div>
  <button id="exportCfg" data-i18n="exportConfig">导出配置（不含密钥）</button>
  <label><span data-i18n="import">导入</span> <input id="importCfg" type="file" accept=".json"></label>
  <button id="purge" class="danger" data-i18n="purge">一键清理 purge</button> <span id="cfgOut" class="muted"></span>
  <div id="privacyCats" style="margin-top:8px"></div>
 </div>
-
-<div class="card"><div class="k" data-i18n="eventsTitle">事件 / 异常通知</div><div id="events" class="muted"></div></div>
 <div class="card"><div class="k" data-i18n="thanksTitle">关于 · 特别感谢 / Special Thanks</div>
 <div class="muted" data-i18n="thanksBody">本版本未借用第三方代码（零运行时依赖，图表为手写 Canvas）。后续借用开源项目时将在此逐个列出项目、作者、许可证、借用内容与仓库完整网址。</div></div>
+</section>
 
 </div>
 <dialog id="billDlg"><h3 data-i18n="billTitle">费用明细</h3><div id="billBody"></div>
@@ -497,7 +543,7 @@ eventsTitle:'事件 / 异常通知',thanksTitle:'关于 · 特别感谢 / Specia
 thanksBody:'本版本未借用第三方代码（零运行时依赖，图表为手写 Canvas）。后续借用开源项目时将在此逐个列出项目、作者、许可证、借用内容与仓库完整网址。',
 billTitle:'费用明细',billNote:'理论费用按配置单价与倍率计算，仅供参考；实际计费规则以服务方说明为准。',close:'关闭',
 confirmSwitchTitle:'确认切换模型？',switch:'切换',dontSwitch:'不切换',probing:'探测中…',wizardTest:'本地自检',wizardDone:'完成',guidePreset:'应用预设（可选）',
-paletteSearch:'搜索功能…',viewMonitor:'监控墙',viewRing:'圆环',ringTitle:'核心圆环',ringQuota:'额度剩余',ringMore:'更多',ringSettings:'设置与清理（下方）',swipeHint:'横滑 / 方向键切换视图 · 双击空白处切换',ringCostNote:'理论费用，仅供参考',ringTtftNote:'首字延迟',ringTpsNote:'流式输出速度',cmdViewMonitor:'切换到监控墙',cmdViewRing:'切换到圆环视图',themeToggle:'切换深色 / 浅色',cmdTheme:'切换深色 / 浅色主题',
+paletteSearch:'搜索功能…',secTabsLabel:'面板分区',secOverview:'监控墙',secBilling:'费用对账',secInsights:'数据洞察',secAudit:'审计预检',secOptimize:'优化与拆分',secSettings:'设置',viewMonitor:'监控墙',viewRing:'圆环',ringTitle:'核心圆环',ringQuota:'额度剩余',ringMore:'更多',ringSettings:'设置与清理',swipeHint:'横滑 / 方向键切换视图 · 双击空白处切换',ringCostNote:'理论费用，仅供参考',ringTtftNote:'首字延迟',ringTpsNote:'流式输出速度',cmdViewMonitor:'切换到监控墙',cmdViewRing:'切换到圆环视图',themeToggle:'切换深色 / 浅色',cmdTheme:'切换深色 / 浅色主题',
 subLine:'v{version} · 运行 {sec}s · 并发 {running} · 排队 {queued} · 内存 {rss}MB · {backend}',
 currentPreset:'当前: {name}',presetCustom:'自定义',
 kpiModel:'当前模型',kpiCache:'缓存命中',kpiContext:'上下文占用',kpiTodayCost:'今日费用',kpiTtft:'首字 TTFT',kpiTps:'出字速度',kpiAnomalies:'近1小时异常',
@@ -597,7 +643,7 @@ eventsTitle:'Events / Notifications',thanksTitle:'About · Special Thanks',
 thanksBody:'This version uses no third-party code (zero runtime dependencies, hand-written Canvas charts). If open-source code is adopted later, each project, author, license, borrowed part and full repository URL will be listed here.',
 billTitle:'Cost detail',billNote:'Theoretical cost is calculated from configured unit prices and ratio, for reference only; actual billing rules are as stated by the provider.',close:'Close',
 confirmSwitchTitle:'Switch model?',switch:'Switch',dontSwitch:'Keep current',probing:'Checking…',wizardTest:'Run local check',wizardDone:'Done',guidePreset:'Apply preset (optional)',
-paletteSearch:'Search features…',viewMonitor:'Monitor',viewRing:'Rings',ringTitle:'Activity rings',ringQuota:'Quota left',ringMore:'More',ringSettings:'Settings & cleanup (below)',swipeHint:'Swipe or use arrow keys to switch views · double-click empty space',ringCostNote:'Theoretical cost, for reference only',ringTtftNote:'Time to first token',ringTpsNote:'Streaming output speed',cmdViewMonitor:'Switch to monitor view',cmdViewRing:'Switch to rings view',themeToggle:'Toggle dark / light',cmdTheme:'Toggle dark / light theme',
+paletteSearch:'Search features…',secTabsLabel:'Panel sections',secOverview:'Monitor',secBilling:'Billing',secInsights:'Insights',secAudit:'Audit',secOptimize:'Optimize & split',secSettings:'Settings',viewMonitor:'Monitor',viewRing:'Rings',ringTitle:'Activity rings',ringQuota:'Quota left',ringMore:'More',ringSettings:'Settings & cleanup',swipeHint:'Swipe or use arrow keys to switch views · double-click empty space',ringCostNote:'Theoretical cost, for reference only',ringTtftNote:'Time to first token',ringTpsNote:'Streaming output speed',cmdViewMonitor:'Switch to monitor view',cmdViewRing:'Switch to rings view',themeToggle:'Toggle dark / light',cmdTheme:'Toggle dark / light theme',
 subLine:'v{version} · up {sec}s · running {running} · queued {queued} · memory {rss}MB · {backend}',
 currentPreset:'Current: {name}',presetCustom:'custom',
 kpiModel:'Current model',kpiCache:'Cache hit',kpiContext:'Context used',kpiTodayCost:'Cost today',kpiTtft:'TTFT',kpiTps:'Output speed',kpiAnomalies:'Anomalies (1h)',
@@ -682,7 +728,8 @@ function applyStatic(){document.documentElement.lang=lang==='zh'?'zh-CN':'en';
  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
  document.querySelectorAll('[data-i18n-title]').forEach(el=>el.title=t(el.dataset.i18nTitle));
  document.querySelectorAll('[data-i18n-ph]').forEach(el=>el.placeholder=t(el.dataset.i18nPh));
- $('langZh').classList.toggle('on',lang==='zh');$('langEn').classList.toggle('on',lang==='en');}
+ $('langZh').classList.toggle('on',lang==='zh');$('langEn').classList.toggle('on',lang==='en');
+ const st=$('sectionTabs');if(st)st.setAttribute('aria-label',t('secTabsLabel'));}
 function setLang(l){lang=l;localStorage.setItem('ag-lang',l);applyStatic();refresh()}
 $('langZh').onclick=()=>setLang('zh');$('langEn').onclick=()=>setLang('en');
 applyTheme();$('themeBtn').onclick=()=>setTheme(theme==='dark'?'light':'dark');
@@ -693,24 +740,24 @@ const COLORS=['#0a84ff','#30d158','#bf5af2','#ff9f0a','#ff375f','#64d2ff','#ffd6
 const cssVar=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const fmtTotal=v=>v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(1)+'k':(+v).toFixed(v<10&&v%1?2:0);
 let S=null,selConv=null,hiddenSeries=new Set(),confirmId=null;
-function pie(id,legendId,data){const c=$(id),x=c.getContext('2d');c.width=c.clientWidth*2;c.height=410;
+function pie(id,legendId,data){const c=$(id),x=c.getContext('2d');c.width=(c.clientWidth||320)*2;c.height=Math.round(c.width*(c.clientHeight||205)/(c.clientWidth||320));
  data=data.map(d=>({...d,value:isFinite(d.value)?+d.value:0}));
  const vis=data.filter(d=>!hiddenSeries.has(id+d.label));const total=vis.reduce((s,d)=>s+d.value,0);
- const cx=c.width/2,cy=205,R=158,W=52;
+ const cx=c.width/2,cy=c.height/2,R=Math.min(c.width,c.height)/2-16,W=Math.max(30,R*.34);
  x.beginPath();x.arc(cx,cy,R,0,7);x.strokeStyle=cssVar('--inset');x.lineWidth=W;x.stroke();
  let a=-Math.PI/2;const gap=vis.length>1?0.022:0;
  vis.forEach(d=>{const i=data.indexOf(d),sweep=total?d.value/total*Math.PI*2:0;
   if(sweep>gap){x.beginPath();x.arc(cx,cy,R,a+gap/2,a+sweep-gap/2);
    x.strokeStyle=COLORS[i%COLORS.length];x.lineWidth=W;x.lineCap='round';x.stroke()}a+=sweep});
  x.textAlign='center';x.fillStyle=cssVar('--text');
- x.font='750 44px system-ui,sans-serif';x.fillText(total?fmtTotal(total):'—',cx,cy+6);
- x.fillStyle=cssVar('--muted');x.font='500 23px system-ui,sans-serif';
- x.fillText(total?vis.reduce((m,d)=>d.value>m.value?d:m,vis[0]).label:'',cx,cy+42);
+ x.font='750 '+Math.round(R*.3)+'px system-ui,sans-serif';x.fillText(total?fmtTotal(total):'—',cx,cy+6);
+ x.fillStyle=cssVar('--muted');x.font='500 '+Math.round(R*.16)+'px system-ui,sans-serif';
+ x.fillText(total?vis.reduce((m,d)=>d.value>m.value?d:m,vis[0]).label:'',cx,cy+R*.3);
  c.title=data.map(d=>d.label+': '+d.value).join(' · ');
  $(legendId).innerHTML=data.map((d,i)=>`<span data-s="${id+d.label}" class="${hiddenSeries.has(id+d.label)?'off':''}"><i style="background:${COLORS[i%COLORS.length]}"></i>${d.label}: ${(+d.value).toFixed?+(+d.value).toFixed(4):d.value}</span>`).join('')||t('noData');
  $(legendId).querySelectorAll('span').forEach(el=>el.onclick=()=>{const k=el.dataset.s;hiddenSeries.has(k)?hiddenSeries.delete(k):hiddenSeries.add(k);refresh()});}
-function line(id,series,palette=COLORS){const c=$(id),x=c.getContext('2d');c.width=c.clientWidth*2;c.height=410;
- const L=26,Rr=c.width-26,T=26,B=378;
+function line(id,series,palette=COLORS){const c=$(id),x=c.getContext('2d');c.width=(c.clientWidth||320)*2;c.height=Math.round(c.width*(c.clientHeight||205)/(c.clientWidth||320));
+ const L=26,Rr=c.width-26,T=22,B=c.height-30;
  x.strokeStyle=cssVar('--border');x.lineWidth=1;
  for(let g=0;g<=4;g++){const y=T+(B-T)*g/4;x.beginPath();x.moveTo(L,y);x.lineTo(Rr,y);x.stroke()}
  series.forEach((s,si)=>{if(!s.values.length)return;
@@ -728,8 +775,8 @@ function line(id,series,palette=COLORS){const c=$(id),x=c.getContext('2d');c.wid
   const [ex,ey]=pts.at(-1);x.beginPath();x.arc(ex,ey,6,0,7);x.fillStyle=palette[si%palette.length];x.fill();
   x.lineWidth=3;x.strokeStyle=cssVar('--card-solid');x.stroke()});
  c.title=series.map(s=>s.label).join(' / ');}
-function bars(id,data){const c=$(id),x=c.getContext('2d');c.width=c.clientWidth*2;c.height=410;
- const L=26,Rr=c.width-26,T=30,B=378;
+function bars(id,data){const c=$(id),x=c.getContext('2d');c.width=(c.clientWidth||320)*2;c.height=Math.round(c.width*(c.clientHeight||205)/(c.clientWidth||320));
+ const L=26,Rr=c.width-26,T=26,B=c.height-30;
  x.strokeStyle=cssVar('--border');x.lineWidth=1;
  for(let g=0;g<=4;g++){const y=T+(B-T)*g/4;x.beginPath();x.moveTo(L,y);x.lineTo(Rr,y);x.stroke()}
  data=data.map(d=>({...d,value:isFinite(d.value)?+d.value:0}));
@@ -750,6 +797,7 @@ function fitViewport(){const el=view==='ring'?$('viewRing'):$('viewMonitor');
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>fitViewport());
  ro.observe(document.getElementById('viewMonitor'));ro.observe(document.getElementById('viewRing'))}
 function setView(v,animate=true){view=v;localStorage.setItem('ag-view',v);
+ if(typeof section!=='undefined'&&section!=='overview'&&animate)setSection('overview');
  const track=$('track');
  if(!animate||reduced)track.style.transition='none';
  track.style.transform=v==='ring'?'translateX(-50%)':'translateX(0)';
@@ -759,6 +807,23 @@ function setView(v,animate=true){view=v;localStorage.setItem('ag-view',v);
  $('dot0').classList.toggle('on',v==='monitor');$('dot1').classList.toggle('on',v==='ring');
  if(v==='ring'){const g=$('ringGrid');g.classList.remove('stagger');void g.offsetWidth;g.classList.add('stagger')}
  fitViewport();setTimeout(fitViewport,700);}
+
+/* ---- section tabs: only the chosen section is expanded ---- */
+const SECTIONS=['overview','billing','insights','audit','optimize','settings'];
+let section=new URLSearchParams(location.search).get('section')||localStorage.getItem('ag-section');
+if(!SECTIONS.includes(section))section='overview';
+function setSection(name,remember=true){if(!SECTIONS.includes(name))name='overview';section=name;
+ if(remember)localStorage.setItem('ag-section',name);
+ document.querySelectorAll('[data-section-panel]').forEach(el=>el.hidden=el.dataset.sectionPanel!==name);
+ document.querySelectorAll('#sectionTabs [data-section]').forEach(b=>{const on=b.dataset.section===name;
+  b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1});
+ if(name==='overview')fitViewport();
+ if(typeof S!=='undefined'&&S)refresh();}
+document.querySelectorAll('#sectionTabs [data-section]').forEach(b=>b.onclick=()=>setSection(b.dataset.section));
+$('sectionTabs').addEventListener('keydown',e=>{if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
+ e.preventDefault();const i=SECTIONS.indexOf(section);
+ const n=e.key==='Home'?0:e.key==='End'?SECTIONS.length-1:(i+(e.key==='ArrowRight'?1:-1)+SECTIONS.length)%SECTIONS.length;
+ setSection(SECTIONS[n]);$('sectionTab-'+SECTIONS[n]).focus()});
 const countCache={};
 function countUp(el,target,suffix=''){if(target==null||!isFinite(target)){el.textContent='—';return}
  const key=el.id;if(countCache[key]===target)return;const from=countCache[key]||0;countCache[key]=target;
@@ -794,9 +859,11 @@ $('viewMonitorBtn').onclick=()=>setView('monitor');
 $('viewRingBtn').onclick=()=>setView('ring');
 $('dot0').onclick=()=>setView('monitor');$('dot1').onclick=()=>setView('ring');
 $('ringToMonitor').onclick=()=>setView('monitor');
+$('settingsWizardBtn').onclick=()=>$('wizardBtn').click();
+$('settingsDiagnoseBtn').onclick=async()=>{$('settingsDiagOut').textContent='';await $('diagnose').onclick();$('settingsDiagOut').textContent=$('diagOut').textContent};
 $('ringDiagnose').onclick=()=>$('diagnose').click();
 $('ringWizard').onclick=()=>$('wizardBtn').click();
-$('ringSettings').onclick=()=>$('settingsCard').scrollIntoView({behavior:reduced?'auto':'smooth'});
+$('ringSettings').onclick=()=>setSection('settings');
 /* iOS-style swipe: horizontal drag with resistance + snap */
 (()=>{const vp=$('viewport'),track=$('track');let sx=0,sy=0,dx=0,drag=false,decided=false;
  const interactive=e=>e.target.closest('button,select,input,label,a,dialog,#palette,.model-row,.conv,[data-bill],.legend');
@@ -1133,7 +1200,8 @@ const cmds=()=>[[t('cmdDiagnose'),()=>$('diagnose').click()],[t('cmdWizard'),()=
  [t('cmdPresetSaver'),()=>post('/__panel/api/preset',{name:'saver'}).then(refresh)],
  [t('cmdPresetBalanced'),()=>post('/__panel/api/preset',{name:'balanced'}).then(refresh)],
  [t('cmdPresetSpeed'),()=>post('/__panel/api/preset',{name:'speed'}).then(refresh)],
- [t('cmdViewMonitor'),()=>setView('monitor')],[t('cmdViewRing'),()=>setView('ring')],[t('cmdTheme'),()=>setTheme(theme==='dark'?'light':'dark')],
+ [t('cmdViewMonitor'),()=>setView('monitor')],[t('cmdViewRing'),()=>setView('ring')],
+ [t('secBilling'),()=>setSection('billing')],[t('secInsights'),()=>setSection('insights')],[t('secAudit'),()=>setSection('audit')],[t('secOptimize'),()=>setSection('optimize')],[t('secSettings'),()=>setSection('settings')],[t('cmdTheme'),()=>setTheme(theme==='dark'?'light':'dark')],
  [t('cmdExportConfig'),()=>$('exportCfg').click()],[t('cmdExportRequests'),()=>$('exportReqs').click()],
  [t('cmdPurge'),()=>$('purge').click()],[t('cmdRefresh'),refresh]];
 function renderPalette(q=''){const CMDS=cmds();$('paletteList').innerHTML=CMDS.filter(([n])=>n.toLowerCase().includes(q.toLowerCase()))
@@ -1142,9 +1210,9 @@ function renderPalette(q=''){const CMDS=cmds();$('paletteList').innerHTML=CMDS.f
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('palette').style.display='block';renderPalette();$('paletteInput').focus()}
  if(e.key==='Escape')$('palette').style.display='none';
- if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))setView(e.key==='ArrowRight'?'ring':'monitor');
+ if((e.key==='ArrowRight'||e.key==='ArrowLeft')&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)&&!document.activeElement.closest?.('#sectionTabs'))setView(e.key==='ArrowRight'?'ring':'monitor');
  if(e.key>='1'&&e.key<='3'&&document.activeElement.tagName!=='INPUT')post('/__panel/api/preset',{name:['saver','balanced','speed'][+e.key-1]}).then(refresh);});
 $('paletteInput').oninput=e=>renderPalette(e.target.value);
 $('palette').onclick=e=>{if(e.target.id==='palette')$('palette').style.display='none'};
-applyStatic();setView(view,false);refresh();setInterval(refresh,2000);
+applyStatic();setSection(section,false);setView(view,false);refresh();setInterval(refresh,2000);
 </script></body></html>
