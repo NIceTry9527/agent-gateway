@@ -43,7 +43,7 @@ All three protocol entrances are implemented; when the upstream protocol differs
 
 Boundary: subscription logins that forbid changing base_url (e.g. ChatGPT subscription) cannot be intercepted; this project does not pretend otherwise.
 
-## Features (v0.8.7)
+## Features (v0.8.8)
 
 - **Failover**: user-ordered queue (panel drag-and-drop), 429/5xx/network/TTFT-timeout triggers, circuit breaker with cooldown, sticky routing per conversation; manual mode (default) asks in the panel and warns about cache loss, per-trigger auto/manual overrides
 - **Concurrency**: global/per-model/per-conversation limits, queueing with priority (main > subagent > background), cancellable queue
@@ -69,6 +69,7 @@ Boundary: subscription logins that forbid changing base_url (e.g. ChatGPT subscr
 - **Folded connect-page lower half & just-opened DSH capture (v0.8.4)**: connected records/restore, manual connect, copy config, switch provider and notes/local check start collapsed; first screen keeps auto-detection, grouped conversations and preview/confirm. Windows enumeration merges command lines (matched in memory only) to recognise DSH in generic hosts (node dsh-app/dsh-server, Electron .dsh-beta, Edge --app title); DSH index lookup covers .dsh-beta/profiles etc., with fresh-index + generic-host inference when the title is not enumerated, so DSH appears and auto-selects within one 5s poll. Live gateway conversations are classified by hint/model; unclassifiable ones group as "Gateway live requests", never "unknown"
 - **Connect page grouped by software (v0.8.3)**: running/recent conversations are grouped per software (DSH group, Codex group, Orca group, …) instead of one flat pile; each group header shows the software name, running count, total conversations, connection status (connected / not connected) and a running tag, and folds/unfolds (fold state survives the 5-second auto-scan; auto-follow expands the target group). Cards sit in a tidy grid inside each group, groups with more running conversations first; auto-follow, all conversations visible, click-to-switch and "Connect this" are kept
 - **Full-flow end-to-end test & switch fixes (v0.8.7)**: `tests/full-flow.test.mjs` walks connect → monitor → billing → insights → audit (mock samples only) → optimizer/splitter → all 28 switches → restore in one scenario against a local mock Ant MaaS upstream (`deepseek-v4.1-flash-1214`); no real model, zero quota. Fixes found by it: same model name connected via DSH (chat) and Codex (responses) no longer overwrites the first protocol (entries keyed by name + protocol, routing prefers the inbound protocol); `statusline`/`charts` switches now take effect; billing keeps usage when metrics/software-stats are off; turning keepalive off clears scheduled pings immediately; optimizer/splitter APIs refuse when their switch is off
+- **Real-device DSH config & auto-select fixes (v0.8.8)**: DSH provider config in `~/.dsh-beta/profiles/{app,acp}/cordis.patch.yml` / `cordis.yml` / `settings.json|yaml` is now actually read (the filename filter used to drop cordis files, so DSH showed 0 profiles on a real PC): nested `providers: { omini: { baseURL, models: [...] } }`, model before/after the base URL, `defaultModel` fallback, several providers in one file as separate profiles, connect/restore rewriting only the chosen provider's line; `.credentials.yaml` and secret values are never read or shown. Auto-select follows the conversation actually running (explicit status / window title outrank a merely fresh index timestamp, stale status decays) and, with nothing running, the most recently active running software — not whichever app has a readable profile
 - **Every feature switchable**, panel and config file in sync
 
 ## Memory
@@ -78,7 +79,7 @@ Idle RSS measured ~65MB, heap ~8.6MB. The <50MB target is not met: an empty Node
 ## Tests
 
 ```bash
-npm test   # 377 tests, mock upstreams, zero real quota
+npm test   # 386 tests, mock upstreams, zero real quota
 ```
 
 Covers pass-through fidelity, three-protocol conversion (tools + streaming), failover/circuit/manual confirm, concurrency queue, output cap continuation, budget, compression/trim/dynamic-postpone, cache-drop attribution, diagnostics/wizard, transparency (no proxy headers, byte-for-byte body, upstream-shaped errors), config import/export, privacy tiers/purge/credentials, multi-conversation/status-line MCP, redaction, billing reconciliation (ratio pricing, deviation, suggestions, quota/forecast, RPM), plus a 78-test full-flow scenario (connect DSH+Codex against a mock Ant MaaS upstream through monitor/billing/insights/audit-mock/optimizer/splitter/all 28 switches/restore). See TEST-REPORT.md.

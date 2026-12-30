@@ -207,24 +207,32 @@ export function matchRunningApps(processes) {
 }
 
 // ---------- existing config reading (no secret values) ----------
-const BASE_KEYS = ['baseUrl', 'baseURL', 'base_url', 'apiBase', 'api_base', 'api_base_url', 'endpoint', 'url'];
-const MODEL_KEYS = ['model', 'modelName', 'model_name', 'defaultModel', 'default_model'];
-const PROTO_KEYS = ['wire_api', 'wireApi', 'protocol', 'apiType', 'api_type', 'type'];
+const BASE_KEYS = ['baseUrl', 'baseURL', 'base_url', 'apiBase', 'api_base', 'api_base_url', 'endpoint', 'url',
+  'apiUrl', 'api_url', 'apiEndpoint', 'api_endpoint', 'endpointUrl', 'endpoint_url',
+  'serverUrl', 'server_url', 'openaiBaseUrl', 'openai_base_url', 'anthropicBaseUrl', 'anthropic_base_url'];
+const isBaseKey = k => BASE_KEYS.includes(k) || /base_?url|api_?base/i.test(k);
+const MODEL_KEYS = ['model', 'modelName', 'model_name', 'defaultModel', 'default_model',
+  'modelId', 'model_id', 'defaultModelId', 'default_model_id', 'selectedModel', 'currentModel'];
+const PROTO_KEYS = ['wire_api', 'wireApi', 'protocol', 'apiType', 'api_type', 'type', 'api', 'apiFormat', 'api_format'];
 const PROVIDER_KEYS = ['provider', 'providerName', 'name', 'id'];
 const SECRET_FILE = /secret|credential|token|auth|password|\.env/i;
 const SKIP_DIR = /^(node_modules|cache|caches|logs?|sessions?|conversations?|history|tmp|temp)$/i;
-const CONFIG_FILE = /(config|profile|provider|settings|model)/i;
+// v0.8.8: DSH keeps provider config in profiles/<app|acp>/cordis.patch.yml
+// (and cordis.yml / settings.*) — "cordis" must pass the filename filter
+// or every DSH profile is silently dropped (real-device: profiles 0).
+const CONFIG_FILE = /(config|profile|provider|settings|model|cordis)/i;
 
-function profileId(appId, file, fieldPath, baseUrl) {
-  return crypto.createHash('sha256').update([appId, file, fieldPath.join('.'), baseUrl].join('|'))
+function profileId(appId, file, fieldPath, baseUrl, occurrence = 0) {
+  return crypto.createHash('sha256').update([appId, file, fieldPath.join('.'), baseUrl, occurrence].join('|'))
     .digest('hex').slice(0, 16);
 }
 function mkProfile(app, file, format, fieldPath, baseUrl, ctx = {}) {
-  return { id: profileId(app.id, file, fieldPath, baseUrl), appId: app.id,
+  const occurrence = ctx.occurrence || 0;
+  return { id: profileId(app.id, file, fieldPath, baseUrl, occurrence), appId: app.id,
     provider: clean(ctx.provider || '', 80) || null,
     model: clean(ctx.model || '', 120) || null,
     protocol: normalizeProtocol(ctx.protocol, baseUrl, app.protocol),
-    baseUrl, configFile: file, format, field: fieldPath.join('.'), fieldPath };
+    baseUrl, configFile: file, format, field: fieldPath.join('.'), fieldPath, occurrence };
 }
 function jsonProfiles(app, file, data) {
   const out = [];
@@ -233,10 +241,19 @@ function jsonProfiles(app, file, data) {
     if (Array.isArray(node)) { node.forEach((v, i) => walk(v, [...trail, String(i)], inherited)); return; }
     const ctx = { ...inherited };
     for (const k of MODEL_KEYS) if (typeof node[k] === 'string' && node[k]) ctx.model = node[k];
+    // DSH-style provider entries list models instead of naming one:
+    // models: [{id|name: ...}] or models: ["..."] — first entry wins,
+    // unless a defaultModel at this level already named the active one.
+    if (!ctx.model && Array.isArray(node.models)) {
+      const first = node.models.find(m => typeof m === 'string' && m
+        || m && typeof m === 'object' && (m.id || m.name || m.model));
+      if (first) ctx.model = typeof first === 'string' ? first : (first.id || first.name || first.model);
+    }
     for (const k of PROTO_KEYS) if (typeof node[k] === 'string' && node[k]) ctx.protocol = node[k];
     for (const k of PROVIDER_KEYS) if (typeof node[k] === 'string' && node[k] && k !== 'id') { ctx.provider = node[k]; break; }
     if (!ctx.provider && trail.length && !/^\d+$/.test(trail.at(-1))) ctx.provider = trail.at(-1);
-    for (const k of BASE_KEYS) {
+    for (const k of Object.keys(node)) {
+      if (!isBaseKey(k)) continue;
       const v = node[k];
       if (typeof v === 'string' && isHttpUrl(v) && (k !== 'url' || ctx.model || ctx.provider))
         out.push(mkProfile(app, file, 'json', [...trail, k], v, ctx));
@@ -286,28 +303,95 @@ function tomlProfiles(app, file, text) {
   }
   return out;
 }
+// YAML profile extraction for real DSH shapes, e.g.
+//   plugins:                       providers:
+//     - id: llm                      omini:
+//       config:                        baseURL: https://...
+//         providers:                   models:
+//           omini:                       - id: model-a
+//             baseURL: https://...     agent-gateway:
+//             models: [...]              baseURL: http://127.0.0.1:...
+// The model may sit before OR after the base URL, inside a models list,
+// or as a file-level defaultModel; the provider name is usually the
+// parent key (omini:) or a sibling name/id. Secret-bearing lines
+// (apiKey etc.) are never collected into a profile.
+const GENERIC_TRAIL = /^(plugins?|config|providers?|llm|models?|settings|options)$/i;
 function yamlProfiles(app, file, text) {
-  const out = []; const stack = []; // {indent,key}
-  let sibling = {};
+  const rows = [];
   for (const line of String(text).split(/\r?\n/)) {
-    const m = line.match(/^(\s*)(?:-\s*)?([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/);
-    if (!m) continue;
-    const indent = m[1].length, key = m[2], value = tomlValue(m[3]);
-    while (stack.length && stack.at(-1).indent >= indent) stack.pop();
-    if (!value) { stack.push({ indent, key }); sibling = {}; continue; }
-    sibling[key] = value;
-    if (BASE_KEYS.includes(key) && isHttpUrl(value)) {
-      const trail = [...stack.map(s => s.key), key];
-      out.push(mkProfile(app, file, 'yaml', trail, value, {
-        provider: PROVIDER_KEYS.map(k => sibling[k]).find(Boolean) || stack.at(-1)?.key || null,
-        model: MODEL_KEYS.map(k => sibling[k]).find(Boolean) || null,
-        protocol: PROTO_KEYS.map(k => sibling[k]).find(Boolean) || null }));
+    const m = line.match(/^(\s*)(-\s+)?([A-Za-z0-9_-]+)\s*:\s*(.*?)\s*$/);
+    if (m) rows.push({ indent: m[1].length + (m[2] ? 2 : 0), list: !!m[2],
+      key: m[3], value: tomlValue(m[4]) });
+    else {
+      const item = line.match(/^(\s*)-\s+(\S.*?)\s*$/);
+      if (item) rows.push({ indent: item[1].length + 2, list: true, key: null, value: tomlValue(item[2]) });
     }
   }
+  // File-level defaults (top-level defaultModel/model/protocol).
+  const fileCtx = {};
+  for (const r of rows) {
+    if (!r.value) continue;
+    // A default/selected model anywhere (e.g. config.defaultModel in a
+    // cordis patch) is the file-level fallback; a plain model only
+    // counts at the top level so one provider's model is not lent to all.
+    if (/default|selected|current/i.test(r.key || '') && MODEL_KEYS.includes(r.key) && !fileCtx.model)
+      fileCtx.model = r.value;
+    if (r.indent > 2) continue;
+    if (MODEL_KEYS.includes(r.key) && !fileCtx.model) fileCtx.model = r.value;
+    if (PROTO_KEYS.includes(r.key) && !fileCtx.protocol) fileCtx.protocol = r.value;
+  }
+  const out = [];
+  const occurrences = new Map();
+  rows.forEach((row, i) => {
+    if (!row.key || !isBaseKey(row.key) || !isHttpUrl(row.value)) return;
+    const occurrence = occurrences.get(row.key) || 0;
+    occurrences.set(row.key, occurrence + 1);
+    // Parent trail: enclosing keys with no value, nearest last.
+    const trail = [];
+    for (let j = i - 1; j >= 0; j--) {
+      const r = rows[j];
+      if (r.indent < row.indent && r.key && !r.value
+        && (!trail.length || r.indent < trail[0].indent)) trail.unshift(r);
+      if (r.indent === 0) break;
+    }
+    // Sibling block: same-indent keys around this line, plus a models:
+    // list under a same-indent key, plus the enclosing list-item header
+    // ("- id: llm" above). Stop at dedent / next list item.
+    const sibling = {};
+    let listModel = null;
+    const scan = (from, step) => {
+      for (let j = from; j >= 0 && j < rows.length; j += step) {
+        const r = rows[j];
+        if (r.list && r.indent <= row.indent) {
+          if (step < 0 && r.key && r.value && sibling[r.key] === undefined) sibling[r.key] = r.value;
+          break;
+        }
+        if (r.indent < row.indent) break;
+        if (r.indent === row.indent && r.key && r.value && sibling[r.key] === undefined)
+          sibling[r.key] = r.value;
+        if (r.key === 'models' && !r.value && !listModel) {
+          for (let k = j + 1; k < rows.length; k++) {
+            const it = rows[k];
+            if (it.indent < r.indent || (it.indent === r.indent && !it.list)) break;
+            if (it.list && it.value && (it.key === 'id' || it.key === 'name' || it.key === 'model' || !it.key)) {
+              listModel = it.value; break;
+            }
+          }
+        }
+      }
+    };
+    scan(i - 1, -1); scan(i + 1, 1);
+    const parentKey = [...trail].reverse().find(r => !GENERIC_TRAIL.test(r.key))?.key;
+    out.push(mkProfile(app, file, 'yaml', [...trail.map(r => r.key), row.key], row.value, {
+      occurrence,
+      provider: PROVIDER_KEYS.map(k => sibling[k]).find(Boolean) || parentKey || null,
+      model: MODEL_KEYS.map(k => sibling[k]).find(Boolean) || listModel || fileCtx.model || null,
+      protocol: PROTO_KEYS.map(k => sibling[k]).find(Boolean) || fileCtx.protocol || null }));
+  });
   return out;
 }
 function collectConfigFiles(target, depth = 0, out = []) {
-  if (out.length >= 200 || depth > 3) return out;
+  if (out.length >= 200 || depth > 4) return out;
   let st; try { st = fs.statSync(target); } catch { return out; }
   if (st.isFile()) {
     if (st.size <= 2 * 1024 * 1024 && !SECRET_FILE.test(path.basename(target))) out.push(target);
@@ -342,12 +426,21 @@ export function readAppProfiles(app, home) {
     }
   }
   const seen = new Set();
-  const deduped = profiles.filter(p => { const k = p.configFile + '|' + p.field; return seen.has(k) ? false : seen.add(k); });
+  // Same field name under several providers (omini.baseURL,
+  // agent-gateway.baseURL in one cordis patch) are distinct profiles:
+  // dedupe on file + field + occurrence + URL, not file + field alone.
+  const deduped = profiles.filter(p => {
+    const k = [p.configFile, p.field, p.occurrence || 0, p.baseUrl].join('|');
+    return seen.has(k) ? false : seen.add(k); });
   // v0.8.6: the first profile is what "connect this" uses, so rank the
   // real provider config first (has model/provider, provider/settings
   // file, baseUrl-style field) over stray url fields in other JSON.
+  // v0.8.8: a cordis.patch.yml is the user's active override and the
+  // app profile is the live DSH window, so both rank ahead of acp/other.
   const score = p => (p.model ? 4 : 0) + (p.provider ? 2 : 0)
-    + (/provider|settings|config/i.test(path.basename(p.configFile)) ? 2 : 0)
+    + (/provider|settings|config|cordis/i.test(path.basename(p.configFile)) ? 2 : 0)
+    + (/cordis\.patch\.ya?ml$/i.test(p.configFile) ? 2 : 0)
+    + (/profiles[/\\]app[/\\]/i.test(p.configFile) ? 1 : 0)
     + (/base_?url|api_?base|endpoint/i.test(p.field) ? 1 : 0)
     - (/\.url$|^url$/i.test(p.field) ? 2 : 0);
   deduped.sort((a, b) => score(b) - score(a));
@@ -357,7 +450,9 @@ export function readAppProfiles(app, home) {
 export function parseTimeMs(v) {
   if (v == null || v === '') return null;
   if (typeof v === 'number' && isFinite(v)) return v < 1e12 ? v * 1000 : v;
-  const n = Date.parse(String(v));
+  const s = String(v).trim();
+  if (/^\d+(\.\d+)?$/.test(s)) { const n = +s; return n < 1e12 ? n * 1000 : n; }
+  const n = Date.parse(s);
   return isFinite(n) ? n : null;
 }
 const INDEX_FILE = /(session|conversation)[-_ ]?index\.jsonl$|^(sessions|conversations)\.json$/i;
@@ -403,7 +498,9 @@ export function readConversationTitles(app, home, limit = 50) {
       const title = clean(j.thread_name || j.title || j.name || '', 120);
       if (!title) continue;
       const updatedAt = j.updated_at || j.updatedAt || j.last_at || j.lastAt
-        || j.last_message_at || j.lastMessageAt || j.timestamp || null;
+        || j.last_message_at || j.lastMessageAt || j.last_active_at || j.lastActiveAt
+        || j.modified_at || j.modifiedAt || j.timestamp || j.time
+        || j.created_at || j.createdAt || null;
       out.push({ id: clean(j.id || j.thread_id || j.session_id || title, 80), title, sourceApp: app.id,
         updatedAt, updatedMs: parseTimeMs(updatedAt), indexMtimeMs: mtimeMs,
         status: clean(j.status || j.state || (j.running ? 'running' : '') || (j.active ? 'active' : ''), 40) || null });
@@ -428,7 +525,7 @@ export function classifyConversationActivity(conv, { now = Date.now(), windowTit
   const status = String(conv.status || '').toLowerCase();
   let state = 'idle', reason = 'idle';
   if (!appRunning) { state = 'idle'; reason = 'app-not-running'; }
-  else if (/running|active|working|streaming|generating|in[_ \-]?progress/.test(status)) { state = 'running'; reason = 'status'; }
+  else if (/running|active|working|streaming|generating|thinking|busy|pending|in[_ \-]?progress/.test(status)) { state = 'running'; reason = 'status'; }
   else if (conv.title && windowTitle && windowTitle.toLowerCase().includes(conv.title.toLowerCase())) { state = 'running'; reason = 'window-title'; }
   else if (ageMs != null && ageMs <= RUNNING_RECENT_MS) { state = 'running'; reason = 'updated-just-now'; }
   else if (ageMs != null && ageMs <= RECENT_MS) { state = 'recent'; reason = 'updated-recently'; }
@@ -452,7 +549,14 @@ export function activeConversationsFromApps(apps, { now = Date.now() } = {}) {
     }
   }
   const rank = { running: 0, recent: 1, idle: 2 };
-  out.sort((a, b) => rank[a.state] - rank[b.state] || (b.updatedMs || 0) - (a.updatedMs || 0));
+  // Strong running signals (explicit status, the app window naming the
+  // conversation) outrank a merely fresh index timestamp: another app
+  // whose index was just synced must not steal auto-select from the
+  // conversation actually open/running (real-device: DSH vs Codex).
+  const signal = c => (c.ageMs != null && c.ageMs > RECENT_MS) ? 2
+    : c.reason === 'status' ? 0 : c.reason === 'window-title' ? 1 : 2;
+  out.sort((a, b) => rank[a.state] - rank[b.state] || signal(a) - signal(b)
+    || (b.updatedMs || 0) - (a.updatedMs || 0));
   return out;
 }
 
@@ -469,7 +573,8 @@ export function buildConnectPlan({ app, profile, gatewayPort, conversation = nul
     provider: profile.provider, model, protocol: profile.protocol,
     conversation: conversation ? { id: clean(conversation.id, 80), title: clean(conversation.title, 120) } : null,
     change: { file: profile.configFile, format: profile.format, field: profile.field,
-      fieldPath: profile.fieldPath, from: profile.baseUrl, to: gatewayBaseUrl(gatewayPort, profile.protocol) },
+      fieldPath: profile.fieldPath, occurrence: profile.occurrence || 0,
+      from: profile.baseUrl, to: gatewayBaseUrl(gatewayPort, profile.protocol) },
     upstream: { name: model, upstreamModel: model, protocol: profile.protocol, baseUrl: profile.baseUrl,
       provider: profile.provider, sourceApp: app.id },
     restore: { file: profile.configFile, field: profile.field, value: profile.baseUrl },
@@ -511,11 +616,12 @@ function setJsonValue(file, fieldPath, expected, next) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
   return { ok: true };
 }
-function setLineValue(file, format, fieldPath, expected, next) {
+function setLineValue(file, format, fieldPath, expected, next, occurrence = 0) {
   const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
   const key = fieldPath.at(-1);
   const section = format === 'toml' && fieldPath.length > 1 ? fieldPath.slice(0, -1).join('.') : null;
   let inSection = !section;
+  let seen = 0; // nth same-key line in the file (several providers, one cordis patch)
   for (let i = 0; i < lines.length; i++) {
     if (format === 'toml') {
       const sec = lines[i].match(/^\s*\[([^\]]+)\]\s*$/);
@@ -526,9 +632,12 @@ function setLineValue(file, format, fieldPath, expected, next) {
       ? lines[i].match(new RegExp(`^(\\s*${key}\\s*=\\s*)("[^"]*"|'[^']*'|\\S+)(.*)$`))
       : lines[i].match(new RegExp(`^(\\s*(?:-\\s*)?${key}\\s*:\\s*)("[^"]*"|'[^']*'|\\S+)(.*)$`));
     if (!m) continue;
+    if (format !== 'toml' && isHttpUrl(tomlValue(m[2])) && seen++ !== occurrence) continue;
+    if (format !== 'toml' && !isHttpUrl(tomlValue(m[2]))) continue;
     if (sameUrl(tomlValue(m[2]), next)) return { ok: true, already: true };
     if (!sameUrl(tomlValue(m[2]), expected)) continue;
-    const quoted = m[2].startsWith("'") ? `'${next}'` : `"${next}"`;
+    const quoted = m[2].startsWith("'") ? `'${next}'`
+      : m[2].startsWith('"') ? `"${next}"` : next; // keep original quoting (restore = byte-identical)
     lines[i] = m[1] + quoted + (m[3] || '');
     fs.writeFileSync(file, lines.join('\n'));
     return { ok: true };
@@ -540,7 +649,7 @@ export function writeConfigField(change, next) {
   try {
     return change.format === 'json'
       ? setJsonValue(change.file, change.fieldPath, change.from, next)
-      : setLineValue(change.file, change.format, change.fieldPath, change.from, next);
+      : setLineValue(change.file, change.format, change.fieldPath, change.from, next, change.occurrence || 0);
   } catch (e) { return { ok: false, error: clean(e.message, 200) }; }
 }
 // Point the gateway upstream at the preserved third-party provider. Later
@@ -579,8 +688,10 @@ export function applyConnectPlan(cfg, plan) {
     appId: plan.appId, appName: plan.appName, provider: plan.provider, model: plan.model,
     protocol: plan.protocol, conversation: plan.conversation,
     file: plan.change.file, format: plan.change.format, field: plan.change.field,
-    fieldPath: plan.change.fieldPath, originalBaseUrl: plan.change.from, gatewayBaseUrl: plan.change.to };
-  cfg.connections = cfg.connections.filter(c => !(c.appId === record.appId && c.file === record.file && c.field === record.field));
+    fieldPath: plan.change.fieldPath, occurrence: plan.change.occurrence || 0,
+    originalBaseUrl: plan.change.from, gatewayBaseUrl: plan.change.to };
+  cfg.connections = cfg.connections.filter(c => !(c.appId === record.appId && c.file === record.file
+    && c.field === record.field && (c.occurrence || 0) === record.occurrence));
   cfg.connections.push(record);
   return { ok: true, connection: record, upstream: up.model };
 }
@@ -589,7 +700,7 @@ export function restoreConnection(cfg, connectionId) {
   if (!record) return { ok: false, error: 'connection record not found' };
   if (record.kind === 'auto' && record.file) {
     const w = writeConfigField({ file: record.file, format: record.format, fieldPath: record.fieldPath,
-      from: record.gatewayBaseUrl }, record.originalBaseUrl);
+      occurrence: record.occurrence || 0, from: record.gatewayBaseUrl }, record.originalBaseUrl);
     if (!w.ok) return w;
   }
   cfg.connections = cfg.connections.filter(c => c.id !== connectionId);
@@ -628,9 +739,10 @@ export async function discoverApps({ home, platform = process.platform, execFile
     const app = appById(entry.id);
     const { profiles, configFiles, latestMtimeMs } = readAppProfiles(app, h);
     const conversations = readConversationTitles(app, h);
-    const latestActivityMs = Math.max(latestMtimeMs || 0,
-      conversations.latestIndexMtimeMs || 0,
-      ...conversations.map(c => c.updatedMs || 0)) || null;
+    // Conversation activity first; index/config mtimes only as fallback
+    // (a config file touched by sync/settings must not look like use).
+    const latestActivityMs = Math.max(0, ...conversations.map(c => c.updatedMs || 0))
+      || conversations.latestIndexMtimeMs || latestMtimeMs || null;
     return { ...entry, running: !!entry.pids, profiles,
       conversations: [...conversations], configFiles, latestActivityMs,
       latestIndexMtimeMs: conversations.latestIndexMtimeMs || null };
@@ -709,9 +821,14 @@ export async function discoverApps({ home, platform = process.platform, execFile
   const activeConversations = activeConversationsFromApps(runningApps, { now });
   const runningConversations = activeConversations.filter(c => c.running);
   const autoConv = runningConversations[0] || activeConversations.find(c => c.state === 'recent') || null;
+  // No running/recent conversation: follow the most recently active
+  // running software, not whichever one happens to have a readable
+  // profile (that stole auto-select from DSH to Codex on the real PC).
+  const byActivity = apps => [...apps].sort((a, b) =>
+    (b.latestActivityMs || 0) - (a.latestActivityMs || 0)
+    || (b.profiles.length ? 1 : 0) - (a.profiles.length ? 1 : 0))[0] || null;
   const autoSelect = (autoConv && runningApps.find(a => a.id === autoConv.appId))
-    || runningApps.find(a => a.profiles.length) || runningApps[0]
-    || installedApps.find(a => a.profiles.length) || installedApps[0] || null;
+    || byActivity(runningApps) || byActivity(installedApps);
   return { running: runningApps, installed: installedApps, scannedAt: now,
     activeConversations, runningConversations,
     autoSelectConversation: autoConv

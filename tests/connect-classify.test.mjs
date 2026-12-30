@@ -131,10 +131,10 @@ check('面板分组兜底校正: groupWizardActive 按标题前缀改归 DSH', (
   assert.equal(groups.find(g => g.appId === 'codex').total, 1);
 });
 
-check('版本 0.8.7', () => {
+check('版本 0.8.8', () => {
   const c = structuredClone(defaultConfig);
-  assert.equal(createGateway(c).stats().version, '0.8.7');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.8.7');
+  assert.equal(createGateway(c).stats().version, '0.8.8');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.8.8');
 });
 fs.rmSync(home, { recursive: true, force: true });
 console.log(`\n${passed} connect-classify tests passed`);

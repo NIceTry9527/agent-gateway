@@ -1,10 +1,20 @@
-# agent-gateway v0.8.7 测试报告
+# agent-gateway v0.8.8 测试报告
 
 日期：2026-12-30。环境：Linux，Node（零运行时依赖）。全部 mock 上游，零真实额度，未调用其他模型。
 
 ## 结果
 
-`npm test`：**377 项全部通过，0 失败**（v0.8.7 新增全功能端到端实测 78 项，见下节；v0.8.6 新增接入反馈/防下滑 8 项；v0.8.5 新增对话归类修复 7 项；v0.8.4 新增接入页折叠/DSH 捕捉/unknown 归类 9 项；v0.8.3 新增接入页按软件分组 7 项；v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
+`npm test`：**386 项全部通过，0 失败**（v0.8.8 新增真机 DSH 目录样本 9 项，见下节；v0.8.7 新增全功能端到端实测 78 项，见下节；v0.8.6 新增接入反馈/防下滑 8 项；v0.8.5 新增对话归类修复 7 项；v0.8.4 新增接入页折叠/DSH 捕捉/unknown 归类 9 项；v0.8.3 新增接入页按软件分组 7 项；v0.8.2 新增透明化 12 项、删预设相关 2 项；v0.8.1 接入优先锁定/自动跟随多对话/桌面图标 11 项；v0.8.0 正在运行识别/保留第三方接入 15 项；v0.7.1 功能说明 11 项）（含兼容测试 25 项、面板令牌测试 7 项；审计预检样本默认不跑，需 `--with-audit` 显式开关，未拿其他模型测审计）。
+
+## v0.8.8 真机问题修复（tests/dsh-real-config.test.mjs，9 项）
+
+真机现象（王伟笔记本 discover）：running 含 dsh/codex/orca/continue，autoSelectId=codex（应为正在跑的 DSH），dsh profiles 0、对话 47，codex profiles 2。样本为接近真实的虚构 DSH 目录：`.dsh-beta/profiles/app/cordis.patch.yml`（嵌套 providers：omini baseURL+apiKey+models 列表、agent-gateway 已指向网关、search endpoint）、`.dsh-beta/.credentials.yaml`、`profiles/acp/settings.yaml`、`profiles/app/settings.json`（models 列表）、DSH 对话 status=running、Codex config.toml 双 profile + 索引刚更新。
+
+- DSH profiles 不再为 0，omini 供应商/模型（models 列表首项）/协议读出并排第一；同文件 agent-gateway、acp backup、json-demo 各成 profile
+- `.credentials.yaml` 跳过，discover 结果不含样本密钥
+- 自动选中 DSH 正在跑对话（强信号优先于 Codex 新鲜索引）；无正在跑时按最近对话活动选 DSH，不被 Codex profile 抢
+- 接入只改 omini 那行 baseURL（同名键按次序定位），agent-gateway 行不动，还原字节一致
+- cordis.yml 列表式与 settings.yml endpoint+defaultModelId 直读覆盖
 
 ## v0.8.7 全功能实测（tests/full-flow.test.mjs，78 项）
 

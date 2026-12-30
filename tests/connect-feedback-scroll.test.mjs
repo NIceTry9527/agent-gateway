@@ -117,10 +117,10 @@ await check('面板: 顶部粘性反馈条 预览/确认/成功/失败, 成功�
   assert.ok(!applySeg.includes("setSection('overview')"), 'apply must stay and show success');
   assert.ok(applySeg.includes('setPanelLocked(false,false)'));
 });
-await check('版本 0.8.7', () => {
+await check('版本 0.8.8', () => {
   const c = structuredClone(defaultConfig);
-  assert.equal(createGateway(c).stats().version, '0.8.7');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.8.7');
+  assert.equal(createGateway(c).stats().version, '0.8.8');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.8.8');
 });
 fs.rmSync(home, { recursive: true, force: true });
 console.log(`\n${passed} connect-feedback-scroll tests passed`);

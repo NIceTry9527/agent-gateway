@@ -1,5 +1,15 @@
 # Changelog / 更新日志
 
+## v0.8.8 — 2026-12-30
+
+- 修真机发现的问题：DSH 供应商配置读不到（discover 显示 dsh profiles 0、自动选中 Codex）。根因一：DSH 真实配置在 `~/.dsh-beta/profiles/{app,acp}/cordis.patch.yml`（及 `cordis.yml`、`settings.json|yaml`），文件名过滤不含 cordis，整文件被丢弃；现覆盖这些路径，YAML 解析支持嵌套 `providers: { omini: { baseURL, models: [...] } }`、模型在 baseURL 前/后、`defaultModel` 兜底、同文件多供应商（omini/agent-gateway）各成 profile 且接入/还原只改所选供应商那一行（按同名键出现次序定位，还原保持原引号、字节一致）；`.credentials.yaml` 跳过，密钥不读不显示；cordis.patch 与 profiles/app 优先排序
+- 自动选中：正在跑对话按强信号排序（明确状态/窗口标题 > 仅索引刚更新，状态过期 30 分钟降权），DSH 正在跑对话不再被 Codex 新鲜索引抢；无正在跑/最近对话时按最近对话活动选正在运行的软件，不再优先有可读 profile 的软件；网关实时请求模型匹配归类排在索引最近对话之后；对话时间戳支持数字字符串与更多字段名
+- 386 项自动化测试通过（原 377 不回归 + 新增真机 DSH 目录样本 9 项，虚构值）
+
+- Real-device fixes: DSH provider config was unreadable (discover showed dsh profiles 0, auto-select picked Codex). Root cause one: real DSH config lives in `~/.dsh-beta/profiles/{app,acp}/cordis.patch.yml` (plus `cordis.yml`, `settings.json|yaml`) and the filename filter dropped cordis files entirely; those paths are now covered, YAML parsing handles nested `providers: { omini: { baseURL, models: [...] } }`, model before/after the base URL, `defaultModel` fallback, and several providers in one file as separate profiles with connect/restore rewriting only the chosen provider's line (located by same-key occurrence, original quoting kept, restore byte-identical); `.credentials.yaml` is skipped and secret values are never read or shown; cordis.patch and profiles/app rank first
+- Auto-select: running conversations rank by signal strength (explicit status / window title over a merely fresh index timestamp, stale status decays after 30 minutes) so a running DSH conversation is not stolen by a fresh Codex index; with nothing running/recent it follows the most recently active running software instead of whichever app has a readable profile; model-matched live gateway requests rank after index-recent conversations; conversation timestamps accept numeric strings and more field names
+- 386 automated tests passed (previous 377 unchanged + 9 new real-device-shaped DSH directory tests, fictional values)
+
 ## v0.8.7 — 2026-12-30
 
 - 新增全功能端到端实测 `tests/full-flow.test.mjs`（78 项，已加入 `npm test` 链）：本地 mock 上游模拟蚂蚁 MaaS（模型 `deepseek-v4.1-flash-1214`），虚构 DSH/Codex 配置样本，一个连续场景走完未接入锁定→发现/按软件分组→预览→确认接入 DSH+Codex→已接入/解锁→单价配置→Chat/Responses/Anthropic/Gemini/Ollama 入口与 `/v1/models`（流式+非流式）→透明转发头→上游/本地错误格式→监控墙 stats→费用对账→数据洞察→诊断/状态行→向导本地自检→提示词优化 analyze/apply-preview/确认应用→子对话拆分预览/导出/并行发送→审计默认关/手动开提醒/拦截确认/关回（只用 mock 样本）→28 个功能开关逐个切换+即时生效抽查→一键还原 Codex/DSH→还原到零重新锁定。真模型未调用、零真实额度、不测真审计

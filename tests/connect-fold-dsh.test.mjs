@@ -128,10 +128,10 @@ await check('Q2 网关 API: 实时 unknown 对话按模型归到 DSH, 自动选�
     assert.equal(d.autoSelectConversation.appId, 'dsh');
   } finally { server.close(); }
 });
-check('版本 0.8.7', () => {
+check('版本 0.8.8', () => {
   const c = structuredClone(defaultConfig);
-  assert.equal(createGateway(c).stats().version, '0.8.7');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.8.7');
+  assert.equal(createGateway(c).stats().version, '0.8.8');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version, '0.8.8');
 });
 fs.rmSync(home, { recursive: true, force: true });
 console.log(`\n${passed} connect-fold-dsh tests passed`);
