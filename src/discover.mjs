@@ -342,8 +342,16 @@ export function readAppProfiles(app, home) {
     }
   }
   const seen = new Set();
-  return { configFiles: files, latestMtimeMs,
-    profiles: profiles.filter(p => { const k = p.configFile + '|' + p.field; return seen.has(k) ? false : seen.add(k); }) };
+  const deduped = profiles.filter(p => { const k = p.configFile + '|' + p.field; return seen.has(k) ? false : seen.add(k); });
+  // v0.8.6: the first profile is what "connect this" uses, so rank the
+  // real provider config first (has model/provider, provider/settings
+  // file, baseUrl-style field) over stray url fields in other JSON.
+  const score = p => (p.model ? 4 : 0) + (p.provider ? 2 : 0)
+    + (/provider|settings|config/i.test(path.basename(p.configFile)) ? 2 : 0)
+    + (/base_?url|api_?base|endpoint/i.test(p.field) ? 1 : 0)
+    - (/\.url$|^url$/i.test(p.field) ? 2 : 0);
+  deduped.sort((a, b) => score(b) - score(a));
+  return { configFiles: files, latestMtimeMs, profiles: deduped };
 }
 // Existing conversation titles only (index metadata; bodies never read).
 export function parseTimeMs(v) {
@@ -456,7 +464,8 @@ export function buildConnectPlan({ app, profile, gatewayPort, conversation = nul
     return { ok: false, alreadyConnected: true,
       error: 'already pointing at this gateway; its original provider can no longer be read from the app config' };
   const model = profile.model || null;
-  return { ok: true, kind: 'auto', appId: app.id, appName: app.name, profileId: profile.id,
+  return { ok: !!model, ...(model ? {} : { error: 'no model name found in this app config profile; pick another provider profile above or use the manual path and fill in the model name' }),
+    kind: 'auto', appId: app.id, appName: app.name, profileId: profile.id,
     provider: profile.provider, model, protocol: profile.protocol,
     conversation: conversation ? { id: clean(conversation.id, 80), title: clean(conversation.title, 120) } : null,
     change: { file: profile.configFile, format: profile.format, field: profile.field,
@@ -488,12 +497,16 @@ export function buildManualPlan({ appId = 'other', appName = '', baseUrl, model,
     notes: ['manual path: gateway upstream is set for you; change the app baseURL to the gateway address yourself',
       'to restore, put the original base URL back in the app'] };
 }
+const sameUrl = (a, b) => typeof a === 'string' && typeof b === 'string'
+  && a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
 function setJsonValue(file, fieldPath, expected, next) {
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   let node = data;
   for (const k of fieldPath.slice(0, -1)) node = node?.[k];
   const last = fieldPath.at(-1);
-  if (!node || node[last] !== expected) return { ok: false, error: 'config changed since preview; re-run detection' };
+  if (node && sameUrl(node[last], next)) return { ok: true, already: true };
+  if (!node || !sameUrl(node[last], expected)) return { ok: false,
+    error: `config field ${fieldPath.join('.')} in ${file} is now ${JSON.stringify(node?.[last] ?? null)}, not the previewed ${JSON.stringify(expected)}; re-run detection and preview again` };
   node[last] = next;
   fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
   return { ok: true };
@@ -512,13 +525,15 @@ function setLineValue(file, format, fieldPath, expected, next) {
     const m = format === 'toml'
       ? lines[i].match(new RegExp(`^(\\s*${key}\\s*=\\s*)("[^"]*"|'[^']*'|\\S+)(.*)$`))
       : lines[i].match(new RegExp(`^(\\s*(?:-\\s*)?${key}\\s*:\\s*)("[^"]*"|'[^']*'|\\S+)(.*)$`));
-    if (!m || tomlValue(m[2]) !== expected) continue;
+    if (!m) continue;
+    if (sameUrl(tomlValue(m[2]), next)) return { ok: true, already: true };
+    if (!sameUrl(tomlValue(m[2]), expected)) continue;
     const quoted = m[2].startsWith("'") ? `'${next}'` : `"${next}"`;
     lines[i] = m[1] + quoted + (m[3] || '');
     fs.writeFileSync(file, lines.join('\n'));
     return { ok: true };
   }
-  return { ok: false, error: 'config changed since preview; re-run detection' };
+  return { ok: false, error: `config field ${fieldPath.join('.')} in ${file} no longer matches the previewed value ${JSON.stringify(expected)}; re-run detection and preview again` };
 }
 export function writeConfigField(change, next) {
   if (!change?.file) return { ok: false, error: 'no config file in this plan (manual path)' };

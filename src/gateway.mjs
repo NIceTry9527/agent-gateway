@@ -801,7 +801,7 @@ export function createGateway(cfg, deps = {}) {
     // archive idle conversations (>30min)
     for (const c of state.conversations.values()) if (c.lastAt && now - c.lastAt > 1800000) c.archived = true;
     return redact({
-      version: '0.8.5', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
+      version: '0.8.6', uptimeMs: now - state.startedAt, running: state.running, queued: state.queued,
       bySoftware: cfg.features.softwareStats ? softwareStats(reqs) : null,
       activeClients: cfg.features.softwareStats ? activeClients(state.requests, now) : [],
       connections: cfg.connections || [],
@@ -1102,17 +1102,41 @@ export function createGateway(cfg, deps = {}) {
             }
             if (payload.action === 'preview' || payload.action === 'apply') {
               const d = await discover();
-              const { app, profile, entry } = findProfile(d, payload.appId, payload.profileId);
-              if (!app || !profile) return sendJson(res, 200, { ok: false,
-                error: 'app or existing provider profile not found; re-run detection or use the manual path' });
+              let { app, profile, entry } = findProfile(d, payload.appId, payload.profileId);
+              // v0.8.6: a stale profileId (config rewritten by the running
+              // app between polls) must not dead-end the connect: fall
+              // back to the app's only profile, or report already-connected
+              // when a connection record for this app already exists.
+              if (app && !profile && payload.action === 'apply' && entry?.profiles?.length === 1) profile = entry.profiles[0];
+              if (!app || !profile) {
+                const existing = (cfg.connections || []).find(c => c.appId === payload.appId);
+                if (existing && payload.action === 'apply') return sendJson(res, 200, { ok: true,
+                  alreadyConnected: true, connection: existing,
+                  connected: true, connections: cfg.connections || [] });
+                return sendJson(res, 200, { ok: false,
+                  error: !app ? `software ${payload.appId || ''} was not detected; re-run detection or use the manual path`
+                    : `${app.name} was detected but no existing provider profile (base URL + model) could be read from its config; pick another profile or use the manual path below`,
+                  connected: (cfg.connections || []).length > 0, connections: cfg.connections || [] });
+              }
               const conversation = payload.conversationId
                 ? entry.conversations.find(c => c.id === payload.conversationId) : null;
               const plan = buildConnectPlan({ app, profile, gatewayPort: cfg.port, conversation });
-              if (payload.action === 'preview' || !plan.ok) return sendJson(res, 200, { ok: plan.ok, plan });
+              if (plan.alreadyConnected) {
+                const existing = (cfg.connections || []).find(c => c.appId === plan.appId || c.appId === payload.appId);
+                if (existing) return sendJson(res, 200, { ok: true, alreadyConnected: true,
+                  connection: existing, plan, connected: true, connections: cfg.connections || [] });
+              }
+              if (payload.action === 'preview' || !plan.ok) return sendJson(res, 200,
+                { ok: plan.ok, error: plan.ok ? undefined : plan.error, plan,
+                  connected: (cfg.connections || []).length > 0, connections: cfg.connections || [] });
               if (payload.confirm !== true) return sendJson(res, 200, { ok: false, error: 'confirmation required', plan });
               const applied = applyConnectPlan(cfg, plan);
-              if (applied.ok) { saveConfig(cfg); notify(state, cfg, 'wizard-connect', { app: plan.appId, model: plan.model }); }
-              return sendJson(res, 200, { ...applied, plan });
+              if (applied.ok) { try { saveConfig(cfg); } catch (e) {
+                  return sendJson(res, 200, { ok: false, plan,
+                    error: 'connected in the app config but saving the gateway config failed: ' + e.message }); }
+                notify(state, cfg, 'wizard-connect', { app: plan.appId, model: plan.model }); }
+              return sendJson(res, 200, { ...applied, plan,
+                connected: (cfg.connections || []).length > 0, connections: cfg.connections || [] });
             }
             if (payload.action === 'preview-manual' || payload.action === 'apply-manual') {
               const known = appById(payload.appId);
@@ -1123,7 +1147,8 @@ export function createGateway(cfg, deps = {}) {
               if (payload.confirm !== true) return sendJson(res, 200, { ok: false, error: 'confirmation required', plan });
               const applied = applyConnectPlan(cfg, plan);
               if (applied.ok) saveConfig(cfg);
-              return sendJson(res, 200, { ...applied, plan });
+              return sendJson(res, 200, { ...applied, plan,
+                connected: (cfg.connections || []).length > 0, connections: cfg.connections || [] });
             }
             if (payload.action === 'restore') {
               const restored = restoreConnection(cfg, payload.connectionId);

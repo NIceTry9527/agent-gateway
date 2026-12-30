@@ -1,5 +1,17 @@
 # Changelog / 更新日志
 
+## v0.8.6 — 2026-12-30
+
+- 修「点了接入这个没成功显示接入」：根因是预览在对话卡片下方很远、5 秒轮询因对话状态变化把预览清掉并禁用确认按钮，接入成功后又立刻跳到监控墙看不到结果。现接入页顶部有粘性反馈条：预览就绪（带确认接入按钮）、已接入 ✅（软件/模型、数据区已解锁、分组标已接入）、失败具体原因，都常驻可见；成功后停留在接入页显示结果，点「完成，进入监控墙」再走
+- 接入写入加固：DSH 等软件的供应商配置按带模型/供应商优先排序，杂散 url 字段不抢第一；确认接入时 profile 过期（运行中软件改写配置）自动回退到该软件唯一 profile，已接入的重复点击报「已接入」；无模型 profile 在预览阶段就明确报错；写入容忍尾斜杠等价与已是目标值，真正冲突时报错写明文件/字段/当前值
+- 修页面自动下滑：去掉点击接入时的平滑滚动定位；5 秒轮询刷新保持滚动位置与焦点，扫描结果相同不重渲染 DOM，自动跟随选中不再抢滚动
+- 299 项自动化测试通过（新增接入反馈/防下滑 8 项，含 DSH 样本预览→确认→已接入全流程）
+
+- Fix "clicked Connect this but no success shown": the preview sat far below the conversation cards, the 5-second poll wiped the preview and disabled Confirm whenever conversation state changed, and success jumped straight to the monitor wall. A sticky feedback bar at the top of the Connect page now shows preview-ready (with the Confirm button), Connected ✅ (software/model, data unlocked, group marked connected), or the specific failure reason; success stays on the Connect page until you click through to the monitor wall
+- Connect-write hardening: provider profiles rank model/provider-bearing configs first (stray url fields no longer win); a stale profileId at confirm time falls back to the app's only profile, repeat clicks report already-connected, model-less profiles fail at preview with a clear reason; writes tolerate trailing-slash equivalence and already-at-target values, and real conflicts name the file/field/current value
+- Fix auto-scrolling: no more smooth scroll-into-view on connect; the 5-second poll preserves scroll position and focus, identical scan results do not re-render the DOM, and auto-follow never steals scrolling
+- 299 automated tests passed (8 new connect-feedback/no-scroll tests, including a DSH-sample preview→confirm→connected flow)
+
 ## v0.8.5 — 2026-12-30
 
 - 修对话归类 bug：标题带「DSH ·」前缀的对话此前被归到 Codex 分组、自动选中也说 Codex。归类改为以索引来源软件为准（.dsh-beta 来源=DSH、.codex 来源=Codex），标题前缀（DSH·/Codex· 等）作为强信号校正，误放进其他软件索引的对话会被搬回自己软件的分组

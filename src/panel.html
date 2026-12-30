@@ -274,6 +274,14 @@ body.panel-locked #connectLockNote{display:block}
 .connect-card footer{border-top:1px solid var(--border);padding-top:14px;margin-top:16px}
 .connect-card footer button:last-child{margin-left:auto}
 #wizardActiveList{display:flex;flex-direction:column;gap:12px;margin:10px 0}
+/* v0.8.6: sticky connect feedback — preview/confirm/success/failure stay
+   visible at the top of the connect card; connecting never scrolls. */
+#wizardStatus{position:sticky;top:8px;z-index:30;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+border:1px solid var(--border-strong);border-radius:14px;padding:11px 14px;margin:10px 0;background:var(--card);font-weight:700}
+#wizardStatus[hidden]{display:none}
+#wizardStatus.ok{border-color:rgba(52,199,89,.65)}
+#wizardStatus.err{border-color:rgba(255,69,58,.65)}
+#wizardStatusText{flex:1;min-width:220px;overflow-wrap:anywhere}
 .app-group{border:1px solid var(--border);border-radius:16px;background:var(--card);overflow:hidden}
 .app-group-head{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;width:100%;text-align:left;
 border:0;border-radius:0;background:var(--inset);padding:10px 14px;box-shadow:none;color:var(--text)}
@@ -350,6 +358,7 @@ border:0;border-radius:0;background:var(--inset);padding:10px 14px;box-shadow:no
 <div class="card connect-card" id="wizardDlg" aria-labelledby="wizardTitle"><h3 id="wizardTitle" data-i18n="wizard">接入向导</h3>
 <p class="muted" data-i18n="wizardKeepNote">自动识别正在运行的软件和它现有的第三方供应商：网关上游设为原供应商，只把软件 baseURL 指向网关，继续用原第三方、原模型。应用前先预览，只改指定文件字段，可一键还原。</p>
 <div id="wizardAuto" class="mini" style="line-height:1.8"></div>
+<div id="wizardStatus" role="status" aria-live="polite" hidden><span id="wizardStatusText"></span><button type="button" id="wizardStatusApply" class="primary" hidden data-i18n="wizardApply">确认接入（保留原第三方）</button><button type="button" id="wizardStatusGo" hidden data-i18n="wizardDone">完成，进入监控墙</button></div>
 <div class="toolbar"><span id="wizardScanStatus" class="muted" data-i18n="wizardScanning">正在自动扫描正在运行的软件与对话…</span>
 <label><input type="checkbox" id="wizardAutoFollow" checked> <span data-i18n="wizardAutoFollow">自动跟随正在跑的对话</span></label>
 <button id="wizardRescan" data-i18n="wizardRescan">立即重新扫描</button></div>
@@ -651,7 +660,7 @@ billTier:'服务档位',billRatio:'倍率',billOriginal:'原始',billTheoretical
 billActual:'上游扣费',billDiff:'差额',billNone:'该请求无费用明细（未配置单价或对账功能关闭）',
 noEvents:'无',
 confirmText:'{from} 失败（{trigger}），切到 {to}？{note}',
-wizardCopy:'复制接入配置',wizardFoldRestore:'已接入记录 / 一键还原',wizardFoldManual:'手动接入（检测不到时）',wizardFoldCopy:'复制接入配置',wizardFoldUpstream:'换第三方供应商',wizardFoldNotes:'说明与本地自检',wizardGatewayLive:'网关实时请求',wizardInferredTag:'自动推断正在运行',wizardCopied:'已复制',wizardAuto:'已自动选中正在调用模型的软件：{name}（{cat}，最近 {mins} 分钟内 {n} 次请求，模型 {model}）。下方地址与协议已按它填好，复制配置到该软件即可。',wizardAutoNone:'还没检测到正在调用模型的软件。先在下方选一个候选软件，按地址填好并发一条请求，回来重开向导就会自动选中它。订阅登录、不能改接口地址的软件无法接入。',wizardKeepNote:'自动识别正在运行的软件和它现有的第三方供应商：网关上游设为原供应商，只把软件 baseURL 指向网关，继续用原第三方、原模型。应用前先预览，只改指定文件字段，可一键还原。不读、不显示密钥值。',wizardRunning:'正在运行 / 已安装',wizardProfile:'现有供应商配置',wizardConversation:'现有对话（可选）',wizardPreview:'预览将改什么',wizardApply:'确认接入（保留原第三方）',wizardRestoreLabel:'已接入记录',wizardRestore:'一键还原原地址',wizardManualNote:'检测不到时手动选软件，填它现在的供应商地址与模型；网关上游自动设好，你只需把软件 baseURL 改成网关地址。订阅登录、不能改接口地址的软件无法接入。',wizardManualBasePh:'现有供应商 base URL',wizardManualModelPh:'模型名',wizardManualApply:'确认并设置网关上游',wizardUpstreamNote:'换第三方供应商：在这里改网关上游即可，软件不用再动。',wizardUpstreamSave:'保存上游',wizardRunningTag:'正在运行',wizardInstalledTag:'已安装未运行',wizardNoProfile:'没读到现有供应商配置，用下方手动路径',wizardNoConv:'（不选对话）',wizardAutoRunning:'已自动选中正在运行的软件：{name}。现有供应商与模型已读出，预览确认后接入，继续用原第三方。',wizardNoneRunning:'没检测到正在运行的已知软件。原因：软件没打开、跑在通用宿主进程里、或不在已知清单。下方可手动选软件并填现有供应商地址。',wizardPlanFile:'将改文件：{file}',wizardPlanField:'字段：{field}',wizardPlanFromTo:'{from} → {to}',wizardPlanUpstream:'网关上游将设为：{base}（模型 {model}，协议 {proto}）',wizardPlanRestore:'还原值已保存，可一键改回 {value}',wizardApplied:'已接入 ✅ 软件重启/重载供应商后生效；继续用原第三方。',wizardRestored:'已还原原地址 ✅',wizardFailed:'失败：{error}',wizardUpstreamSaved:'上游已保存 ✅ 软件不用改。',wizardDetected:'检测到客户端目录：{names}',wizardNone:'未检测到已知 Agent 目录，不影响手动接入。',wizardNoModel:'暂无启用的模型，仍可运行本地自检。',
+wizardCopy:'复制接入配置',wizardFoldRestore:'已接入记录 / 一键还原',wizardFoldManual:'手动接入（检测不到时）',wizardFoldCopy:'复制接入配置',wizardFoldUpstream:'换第三方供应商',wizardFoldNotes:'说明与本地自检',wizardGatewayLive:'网关实时请求',wizardInferredTag:'自动推断正在运行',wizardCopied:'已复制',wizardAuto:'已自动选中正在调用模型的软件：{name}（{cat}，最近 {mins} 分钟内 {n} 次请求，模型 {model}）。下方地址与协议已按它填好，复制配置到该软件即可。',wizardAutoNone:'还没检测到正在调用模型的软件。先在下方选一个候选软件，按地址填好并发一条请求，回来重开向导就会自动选中它。订阅登录、不能改接口地址的软件无法接入。',wizardKeepNote:'自动识别正在运行的软件和它现有的第三方供应商：网关上游设为原供应商，只把软件 baseURL 指向网关，继续用原第三方、原模型。应用前先预览，只改指定文件字段，可一键还原。不读、不显示密钥值。',wizardRunning:'正在运行 / 已安装',wizardProfile:'现有供应商配置',wizardConversation:'现有对话（可选）',wizardPreview:'预览将改什么',wizardApply:'确认接入（保留原第三方）',wizardRestoreLabel:'已接入记录',wizardRestore:'一键还原原地址',wizardManualNote:'检测不到时手动选软件，填它现在的供应商地址与模型；网关上游自动设好，你只需把软件 baseURL 改成网关地址。订阅登录、不能改接口地址的软件无法接入。',wizardManualBasePh:'现有供应商 base URL',wizardManualModelPh:'模型名',wizardManualApply:'确认并设置网关上游',wizardUpstreamNote:'换第三方供应商：在这里改网关上游即可，软件不用再动。',wizardUpstreamSave:'保存上游',wizardRunningTag:'正在运行',wizardInstalledTag:'已安装未运行',wizardNoProfile:'没读到现有供应商配置，用下方手动路径',wizardNoConv:'（不选对话）',wizardAutoRunning:'已自动选中正在运行的软件：{name}。现有供应商与模型已读出，预览确认后接入，继续用原第三方。',wizardNoneRunning:'没检测到正在运行的已知软件。原因：软件没打开、跑在通用宿主进程里、或不在已知清单。下方可手动选软件并填现有供应商地址。',wizardPlanFile:'将改文件：{file}',wizardPlanField:'字段：{field}',wizardPlanFromTo:'{from} → {to}',wizardPlanUpstream:'网关上游将设为：{base}（模型 {model}，协议 {proto}）',wizardPlanRestore:'还原值已保存，可一键改回 {value}',wizardApplied:'已接入 ✅ 软件重启/重载供应商后生效；继续用原第三方。',wizardPreviewReady:'预览就绪：{name}（模型 {model}）将保留原第三方接入，点「确认接入」完成。',wizardPreviewing:'正在预览 {name} 的接入…',wizardConnectedBanner:'已接入 ✅ {name}（模型 {model}）· 数据区已解锁；软件重启/重载供应商后生效，继续用原第三方。',wizardAlreadyBanner:'已接入 ✅ {name} 已指向网关，数据区已解锁。',wizardRestored:'已还原原地址 ✅',wizardFailed:'失败：{error}',wizardUpstreamSaved:'上游已保存 ✅ 软件不用改。',wizardDetected:'检测到客户端目录：{names}',wizardNone:'未检测到已知 Agent 目录，不影响手动接入。',wizardNoModel:'暂无启用的模型，仍可运行本地自检。',
 importDiff:'导入差异:\n{paths}\n确认应用？',purgeConfirm:'清除全部本地缓存、日志、调试记录和凭据引用？',purged:'已清理: {report}',
 cmdDiagnose:'一键诊断',cmdWizard:'接入向导',cmdExportConfig:'导出配置',cmdExportRequests:'导出请求明细',cmdPurge:'一键清理 purge',cmdRefresh:'刷新',
 sug_cache:'缓存命中率约 {pct}%，偏低。可尝试：同一会话多轮对话、保持系统提示词与工具定义不变、避免频繁切换模型，前缀稳定有助于命中缓存、降低输入费用。',
@@ -750,7 +759,7 @@ billTier:'Tier',billRatio:'Ratio',billOriginal:'Original',billTheoretical:'Theor
 billActual:'Upstream charge',billDiff:'Difference',billNone:'No cost detail for this request (no unit price configured, or billing is off)',
 noEvents:'None',
 confirmText:'{from} failed ({trigger}). Switch to {to}? {note}',
-wizardCopy:'Copy connection config',wizardFoldRestore:'Connected records / restore',wizardFoldManual:'Manual connect (when nothing is detected)',wizardFoldCopy:'Copy connection config',wizardFoldUpstream:'Switch third-party provider',wizardFoldNotes:'Notes & local check',wizardGatewayLive:'Gateway live requests',wizardInferredTag:'inferred running',wizardCopied:'Copied',wizardAuto:'Auto-selected the app now calling models: {name} ({cat}, {n} requests in the last {mins} min, model {model}). Address and protocol below are filled for it; copy the config into that app.',wizardAutoNone:'No app calling models detected yet. Pick a candidate below, fill in the address, send one request, then reopen the wizard and it will auto-select it. Subscription-login apps that cannot change their API address cannot connect.',wizardKeepNote:'Auto-detects running software and its current third-party provider: the gateway upstream becomes that provider and only the app baseURL is pointed at the gateway, so you keep the original provider and model. Preview first; only the named file/field changes; one-click restore. Secret values are never read or shown.',wizardRunning:'Running / installed',wizardProfile:'Existing provider config',wizardConversation:'Existing conversation (optional)',wizardPreview:'Preview changes',wizardApply:'Confirm connect (keep provider)',wizardRestoreLabel:'Connected records',wizardRestore:'Restore original URL',wizardManualNote:'If nothing is detected, pick the software manually and fill in its current provider URL and model; the gateway upstream is set for you and you only change the app baseURL to the gateway. Subscription-login apps that cannot change their API address cannot connect.',wizardManualBasePh:'Current provider base URL',wizardManualModelPh:'Model name',wizardManualApply:'Confirm & set upstream',wizardUpstreamNote:'Switching third-party provider: change the gateway upstream here; the app needs no further changes.',wizardUpstreamSave:'Save upstream',wizardRunningTag:'running',wizardInstalledTag:'installed, not running',wizardNoProfile:'No existing provider config read; use the manual path below',wizardNoConv:'(no conversation)',wizardAutoRunning:'Auto-selected running software: {name}. Its current provider and model were read; preview and confirm to connect, keeping the original provider.',wizardNoneRunning:'No known running software detected (closed, hosted in a generic process, or not in the known list). Pick software manually below and fill in its current provider URL.',wizardPlanFile:'File to change: {file}',wizardPlanField:'Field: {field}',wizardPlanFromTo:'{from} → {to}',wizardPlanUpstream:'Gateway upstream will be: {base} (model {model}, protocol {proto})',wizardPlanRestore:'Restore value saved; one click puts back {value}',wizardApplied:'Connected ✅ Takes effect after the app restarts/reloads its provider; original provider kept.',wizardRestored:'Original URL restored ✅',wizardFailed:'Failed: {error}',wizardUpstreamSaved:'Upstream saved ✅ No app change needed.',wizardDetected:'Client directories found: {names}',wizardNone:'No known agent directory found. Manual setup still works.',wizardNoModel:'No enabled models. The local check still works.',
+wizardCopy:'Copy connection config',wizardFoldRestore:'Connected records / restore',wizardFoldManual:'Manual connect (when nothing is detected)',wizardFoldCopy:'Copy connection config',wizardFoldUpstream:'Switch third-party provider',wizardFoldNotes:'Notes & local check',wizardGatewayLive:'Gateway live requests',wizardInferredTag:'inferred running',wizardCopied:'Copied',wizardAuto:'Auto-selected the app now calling models: {name} ({cat}, {n} requests in the last {mins} min, model {model}). Address and protocol below are filled for it; copy the config into that app.',wizardAutoNone:'No app calling models detected yet. Pick a candidate below, fill in the address, send one request, then reopen the wizard and it will auto-select it. Subscription-login apps that cannot change their API address cannot connect.',wizardKeepNote:'Auto-detects running software and its current third-party provider: the gateway upstream becomes that provider and only the app baseURL is pointed at the gateway, so you keep the original provider and model. Preview first; only the named file/field changes; one-click restore. Secret values are never read or shown.',wizardRunning:'Running / installed',wizardProfile:'Existing provider config',wizardConversation:'Existing conversation (optional)',wizardPreview:'Preview changes',wizardApply:'Confirm connect (keep provider)',wizardRestoreLabel:'Connected records',wizardRestore:'Restore original URL',wizardManualNote:'If nothing is detected, pick the software manually and fill in its current provider URL and model; the gateway upstream is set for you and you only change the app baseURL to the gateway. Subscription-login apps that cannot change their API address cannot connect.',wizardManualBasePh:'Current provider base URL',wizardManualModelPh:'Model name',wizardManualApply:'Confirm & set upstream',wizardUpstreamNote:'Switching third-party provider: change the gateway upstream here; the app needs no further changes.',wizardUpstreamSave:'Save upstream',wizardRunningTag:'running',wizardInstalledTag:'installed, not running',wizardNoProfile:'No existing provider config read; use the manual path below',wizardNoConv:'(no conversation)',wizardAutoRunning:'Auto-selected running software: {name}. Its current provider and model were read; preview and confirm to connect, keeping the original provider.',wizardNoneRunning:'No known running software detected (closed, hosted in a generic process, or not in the known list). Pick software manually below and fill in its current provider URL.',wizardPlanFile:'File to change: {file}',wizardPlanField:'Field: {field}',wizardPlanFromTo:'{from} → {to}',wizardPlanUpstream:'Gateway upstream will be: {base} (model {model}, protocol {proto})',wizardPlanRestore:'Restore value saved; one click puts back {value}',wizardApplied:'Connected ✅ Takes effect after the app restarts/reloads its provider; original provider kept.',wizardPreviewReady:'Preview ready: {name} (model {model}) will connect keeping its provider — click Confirm connect to finish.',wizardPreviewing:'Previewing connection for {name}…',wizardConnectedBanner:'Connected ✅ {name} (model {model}) · data sections unlocked; takes effect after the app restarts/reloads its provider, original provider kept.',wizardAlreadyBanner:'Connected ✅ {name} already points at the gateway; data sections unlocked.',wizardRestored:'Original URL restored ✅',wizardFailed:'Failed: {error}',wizardUpstreamSaved:'Upstream saved ✅ No app change needed.',wizardDetected:'Client directories found: {names}',wizardNone:'No known agent directory found. Manual setup still works.',wizardNoModel:'No enabled models. The local check still works.',
 importDiff:'Import changes:\n{paths}\nApply?',purgeConfirm:'Clear all local cache, logs, debug records and credential references?',purged:'Purged: {report}',
 cmdDiagnose:'Diagnose',cmdWizard:'Connection guide',cmdExportConfig:'Export config',cmdExportRequests:'Export requests',cmdPurge:'Purge local data',cmdRefresh:'Refresh',
 sug_cache:'Cache hit rate is about {pct}%, on the low side. Try multi-turn conversations in one session, keep the system prompt and tool definitions unchanged, and avoid frequent model switching; a stable prefix improves cache hits and lowers input cost.',
@@ -1237,22 +1246,36 @@ let wizardPick=null,wizardDiscovery=null,wizardPlan=null,wizardManualPlan=null;
 function wizardApps(){return [...(wizardDiscovery?.running||[]),...(wizardDiscovery?.installed||[])]}
 function wizardCurrentApp(){return wizardApps().find(a=>a.id===$('wizardRunning').value)||null}
 let wizardProfileSig='';
-function wizardFillProfiles(keepConv){const app=wizardCurrentApp();
- const sig=(app?.id||'')+'|'+(app?.profiles||[]).map(x=>x.id).join(',')+'|'+(app?.conversations||[]).map(c=>c.id+':'+(c.state||'')).join(',');
+function wizardFillProfiles(keepConv,preservePlan){const app=wizardCurrentApp();
+ /* v0.8.6: conversation state changes every poll; it must not be part
+    of the signature or each 5s refresh wipes the preview and disables
+    Confirm before the user can click it. */
+ const sig=(app?.id||'')+'|'+(app?.profiles||[]).map(x=>x.id).join(',')+'|'+(app?.conversations||[]).map(c=>c.id).join(',');
  if(sig===wizardProfileSig){if(keepConv)$('wizardConversation').value=keepConv;return}
- wizardProfileSig=sig;wizardPlan=null;$('wizardApply').disabled=true;$('wizardPreview').textContent='';
+ const prevProfile=$('wizardProfile').value;
+ wizardProfileSig=sig;
+ if(!preservePlan){wizardPlan=null;$('wizardApply').disabled=true;$('wizardPreview').textContent=''}
  const profs=app?.profiles||[];
  $('wizardProfile').innerHTML=profs.length?profs.map(pr=>`<option value="${escHtml(pr.id)}">${escHtml(pr.provider||pr.baseUrl)} · ${escHtml(pr.model||'—')} · ${escHtml(pr.protocol)} · ${escHtml(pr.baseUrl)}</option>`).join('')
   :`<option value="">${escHtml(t('wizardNoProfile'))}</option>`;
  const convs=app?.conversations||[];
  $('wizardConversation').innerHTML=`<option value="">${escHtml(t('wizardNoConv'))}</option>`+convs.map(c=>`<option value="${escHtml(c.id)}">${c.running?'● ':''}${escHtml(c.title)}${c.state?' · '+escHtml(t('wizardState'+c.state[0].toUpperCase()+c.state.slice(1))):''}</option>`).join('');
+ if(prevProfile&&profs.some(pr=>pr.id===prevProfile))$('wizardProfile').value=prevProfile;
  if(keepConv&&convs.some(c=>c.id===keepConv))$('wizardConversation').value=keepConv;
  if(profs[0]){wizardPick={protocol:profs[0].protocol==='responses'?'chat':profs[0].protocol,model:profs[0].model};
   if(S?.features?.[wizardPick.protocol]!==false)$('wizardProtocol').value=wizardPick.protocol;guideAddress();
   if(profs[0].model)$('wizardModels').textContent=profs[0].model}}
+let wizardStatusKind='';
+function setWizardStatus(kind,text,showApply,showGo){
+ wizardStatusKind=kind;const bar=$('wizardStatus');if(!bar)return;
+ bar.hidden=!text;bar.className=kind||'';
+ $('wizardStatusText').textContent=text||'';
+ $('wizardStatusApply').hidden=!showApply;$('wizardStatusGo').hidden=!showGo;}
 function wizardShowPlan(plan){wizardPlan=plan?.ok?plan:null;$('wizardApply').disabled=!plan?.ok;
  if(!plan){$('wizardPreview').textContent='';return}
- if(!plan.ok){$('wizardPreview').textContent=t('wizardFailed',{error:plan.error||''});return}
+ if(!plan.ok){$('wizardPreview').textContent=t('wizardFailed',{error:plan.error||''});
+  setWizardStatus('err',t('wizardFailed',{error:plan.error||''}),false,false);return}
+ setWizardStatus('',t('wizardPreviewReady',{name:plan.appName||plan.appId,model:plan.model||'—'}),true,false);
  $('wizardPreview').innerHTML=[plan.change.file?t('wizardPlanFile',{file:plan.change.file}):'',
   t('wizardPlanField',{field:plan.change.field}),
   t('wizardPlanFromTo',{from:plan.change.from,to:plan.change.to}),
@@ -1301,12 +1324,14 @@ function groupWizardActive(list){
   appRunning:g.appId?apps.get(g.appId)?.running===true:g.items.some(x=>x.c.running)}));
  out.sort((a,b)=>b.running-a.running||b.latest-a.latest||a.appName.localeCompare(b.appName));
  return out}
+let wizardActiveHtmlSig='';
 function renderWizardActive(){
  const list=wizardDiscovery?.activeConversations||[];
  const curApp=$('wizardRunning').value,curConv=$('wizardConversation').value;
- if(!list.length){$('wizardActiveList').innerHTML=`<div class="muted">${escHtml(t('wizardNoActive'))}</div>`;return}
+ if(!list.length){const h=`<div class="muted">${escHtml(t('wizardNoActive'))}</div>`;
+  if(h!==wizardActiveHtmlSig){wizardActiveHtmlSig=h;$('wizardActiveList').innerHTML=h}return}
  const groups=groupWizardActive(list);
- $('wizardActiveList').innerHTML=groups.map(g=>{
+ const html=groups.map(g=>{
   const hasSelected=g.items.some(x=>x.c.appId===curApp&&x.c.conversationId===curConv);
   const collapsed=wizardGroupCollapsed[g.key]===true;
   const cards=g.items.map(({c,i})=>`<div class="active-conv ${c.appId===curApp&&c.conversationId===curConv?'sel':''}" data-active="${i}" role="button" tabindex="0">
@@ -1322,6 +1347,16 @@ function renderWizardActive(){
    ${g.appRunning?`<span class="chip">${escHtml(t('wizardRunningTag'))}</span>`:''}
    <span class="chev" aria-hidden="true">▾</span></button>
   <div class="app-group-body">${cards}</div></div>`}).join('');
+ /* v0.8.6: identical poll results do not touch the DOM, so scroll
+    position and focus never jump on the 5s refresh. */
+ if(html===wizardActiveHtmlSig)return;
+ wizardActiveHtmlSig=html;
+ const scrollYBefore=window.scrollY;
+ const focusKey=document.activeElement?.dataset?.connectActive??document.activeElement?.dataset?.active;
+ $('wizardActiveList').innerHTML=html;
+ if(window.scrollY!==scrollYBefore)window.scrollTo(0,scrollYBefore);
+ if(focusKey!=null){const el=$('wizardActiveList').querySelector(`[data-connect-active="${focusKey}"],[data-active="${focusKey}"]`);
+  if(el)el.focus({preventScroll:true})}
  $('wizardActiveList').querySelectorAll('[data-group-toggle]').forEach(el=>el.onclick=()=>{
   const key=el.dataset.groupToggle;
   const groupEl=el.closest('.app-group');
@@ -1336,12 +1371,15 @@ function renderWizardActive(){
  $('wizardActiveList').querySelectorAll('[data-connect-active]').forEach(el=>el.onclick=async()=>{
   const c=list[+el.dataset.connectActive];if(!c?.appId)return;
   wizardSelectAppConv(c.appId,c.conversationId,true);
+  setWizardStatus('',t('wizardPreviewing',{name:c.appName||c.appId}),false,false);
   const r=await post('/__panel/api/wizard',{action:'preview',appId:c.appId,
    profileId:$('wizardProfile').value||undefined,conversationId:c.conversationId});
-  wizardShowPlan(r.plan||{ok:false,error:r.error});
-  $('wizardPreview').scrollIntoView({behavior:'smooth',block:'center'})});}
+  if(r.alreadyConnected){setWizardStatus('ok',t('wizardAlreadyBanner',{name:c.appName||c.appId}),false,true);
+   setPanelLocked(false,false);await refresh();await scanWizard();return}
+  wizardShowPlan(r.plan||{ok:false,error:r.error})});}
 async function scanWizard(){
  if(wizardScanning)return;wizardScanning=true;
+ const scrollYBefore=window.scrollY;
  try{
   if(!S)await refresh();
   const prevApp=$('wizardRunning').value,prevConv=$('wizardConversation').value;
@@ -1360,7 +1398,7 @@ async function scanWizard(){
   $('wizardRunning').onchange=()=>{wizardManualPickAt=Date.now();wizardProfileSig='';wizardFillProfiles();renderWizardActive()};
   $('wizardProfile').onchange=()=>{wizardPlan=null;$('wizardApply').disabled=true;$('wizardPreview').textContent=''};
   $('wizardConversation').onchange=()=>{wizardManualPickAt=Date.now();renderWizardActive()};
-  wizardFillProfiles(follow&&autoConv?autoConv.conversationId:prevConv);
+  wizardFillProfiles(follow&&autoConv?autoConv.conversationId:prevConv,true);
   if(follow&&autoConv?.conversationId)$('wizardConversation').value=autoConv.conversationId;
   if(follow&&autoConv?.appId)delete wizardGroupCollapsed[autoConv.appId];
   renderWizardActive();
@@ -1376,6 +1414,8 @@ async function scanWizard(){
   if($('wizardTest').disabled)$('wizardResult').textContent=t('mockOff');
   $('wizardBody').textContent=apps.length?t('wizardDetected',{names:apps.map(a=>a.name).join(', ')}):t('wizardNone');
   if(wizardDiscovery?.connected&&panelLocked)setPanelLocked(false,false);
+  /* v0.8.6: a poll refresh never moves the page. */
+  if(window.scrollY!==scrollYBefore)window.scrollTo(0,scrollYBefore);
  }finally{wizardScanning=false}}
 function startWizardPolling(){
  if(wizardPollTimer)return;
@@ -1388,12 +1428,28 @@ const swb=$('settingsWizardBtn');if(swb)swb.onclick=openWizard;
 $('wizardPreviewBtn').onclick=async()=>{const r=await post('/__panel/api/wizard',{action:'preview',
  appId:$('wizardRunning').value,profileId:$('wizardProfile').value||undefined,
  conversationId:$('wizardConversation').value||undefined});
- wizardShowPlan(r.plan||{ok:false,error:r.error})};
-$('wizardApply').onclick=async()=>{const r=await post('/__panel/api/wizard',{action:'apply',
- appId:$('wizardRunning').value,profileId:$('wizardProfile').value||undefined,
- conversationId:$('wizardConversation').value||undefined,confirm:true});
- $('wizardPreview').textContent=r.ok?t('wizardApplied'):t('wizardFailed',{error:r.error||''});
- if(r.ok){setPanelLocked(false,false);await refresh();await scanWizard();setSection('overview')}};
+ if(r.alreadyConnected){setWizardStatus('ok',t('wizardAlreadyBanner',{name:wizardCurrentApp()?.name||''}),false,true);setPanelLocked(false,false)}
+ else wizardShowPlan(r.plan||{ok:false,error:r.error})};
+async function wizardDoApply(manual){
+ const body=manual?{action:'apply-manual',appId:$('wizardCandidate').value,
+   baseUrl:$('wizardManualBase').value.trim(),model:$('wizardManualModel').value.trim(),
+   protocol:$('wizardProtocol').value,confirm:true}
+  :{action:'apply',appId:$('wizardRunning').value,profileId:$('wizardProfile').value||undefined,
+   conversationId:$('wizardConversation').value||undefined,confirm:true};
+ const r=await post('/__panel/api/wizard',body);
+ if(r.ok){const name=r.plan?.appName||r.connection?.appName||body.appId;
+  const text=r.alreadyConnected?t('wizardAlreadyBanner',{name})
+   :t('wizardConnectedBanner',{name,model:r.plan?.model||r.connection?.model||'—'});
+  $('wizardPreview').textContent=text;
+  setWizardStatus('ok',text,false,true);
+  setPanelLocked(false,false);await refresh();await scanWizard();
+  setWizardStatus('ok',text,false,true);}
+ else{$('wizardPreview').textContent=t('wizardFailed',{error:r.error||''});
+  setWizardStatus('err',t('wizardFailed',{error:r.error||''}),false,false)}
+ return r}
+$('wizardApply').onclick=()=>wizardDoApply(false);
+$('wizardStatusApply').onclick=()=>wizardDoApply(!!wizardManualPlan&&!wizardPlan);
+$('wizardStatusGo').onclick=()=>{if(!panelLocked)setSection('overview')};
 $('wizardRestore').onclick=async()=>{const id=$('wizardConnections').value;if(!id)return;
  const r=await post('/__panel/api/wizard',{action:'restore',connectionId:id});
  $('wizardPreview').textContent=r.ok?t('wizardRestored'):t('wizardFailed',{error:r.error||''});
@@ -1404,12 +1460,8 @@ $('wizardManualPreview').onclick=async()=>{const r=await post('/__panel/api/wiza
  appId:$('wizardCandidate').value,baseUrl:$('wizardManualBase').value.trim(),
  model:$('wizardManualModel').value.trim(),protocol:$('wizardProtocol').value});
  wizardManualPlan=r.plan?.ok?r.plan:null;$('wizardManualApply').disabled=!wizardManualPlan;wizardShowPlan(r.plan||{ok:false,error:r.error});
- $('wizardApply').disabled=true};
-$('wizardManualApply').onclick=async()=>{const r=await post('/__panel/api/wizard',{action:'apply-manual',
- appId:$('wizardCandidate').value,baseUrl:$('wizardManualBase').value.trim(),
- model:$('wizardManualModel').value.trim(),protocol:$('wizardProtocol').value,confirm:true});
- $('wizardPreview').textContent=r.ok?t('wizardApplied'):t('wizardFailed',{error:r.error||''});
- if(r.ok){setPanelLocked(false,false);await refresh();await scanWizard();setSection('overview')}};
+ wizardPlan=null;$('wizardApply').disabled=true};
+$('wizardManualApply').onclick=()=>wizardDoApply(true);
 $('wizardUpstreamSave').onclick=async()=>{const name=$('wizardUpstreamModel').value;if(!name)return;
  const r=await post('/__panel/api/wizard',{action:'upstream',model:name,
   baseUrl:$('wizardUpstreamBase').value.trim(),upstreamModel:$('wizardUpstreamName').value.trim()||name,

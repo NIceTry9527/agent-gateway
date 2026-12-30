@@ -33,8 +33,9 @@ check('Q1 未接入锁定: setSection/setView 守卫, refresh 不渲染数据', 
   assert.ok(panel.includes('if(panelLocked){$(\'sub\').textContent='));
   assert.ok(panel.includes("const connected=S.connected===true||(S.connections||[]).length>0"));
 });
-check('Q1 接入成功解锁进监控墙, 已接入直接解锁, 还原到零重新锁定', () => {
-  assert.ok(panel.includes("setPanelLocked(false,false);await refresh();await scanWizard();setSection('overview')"));
+check('Q1 接入成功解锁并显示成功 (v0.8.6 不自动跳走), 已接入直接解锁, 还原到零重新锁定', () => {
+  assert.ok(panel.includes("setPanelLocked(false,false);await refresh();await scanWizard();"));
+  assert.ok(panel.includes("setWizardStatus('ok',text,false,true)"));
   assert.ok(panel.includes('if(!lockChecked||connected===panelLocked)setPanelLocked(!connected,connected)'));
   assert.ok(panel.includes("else if(was&&goOverview)setSection('overview')"));
 });
@@ -44,7 +45,7 @@ check('Q1 stats.connected 反映 connections 记录', async () => {
   assert.equal(g.stats().connected, false);
   c.connections = [{ id: 'x', appId: 'codex' }];
   assert.equal(g.stats().connected, true);
-  assert.equal(g.stats().version, '0.8.5');
+  assert.equal(g.stats().version, '0.8.6');
 });
 
 // ---- Q2 activity classification ----
