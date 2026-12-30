@@ -1,5 +1,17 @@
 # Changelog / 更新日志
 
+## v0.6.1 — 2026-12-30
+
+### English
+- Panel token usability fix: on startup the full tokenized panel URL is written to `panel-url.txt` next to the config file (local file only), and printed in full when running in a terminal. Opening `/__panel` without a token now shows a bilingual help page pointing to `panel-url.txt` instead of a raw JSON error (panel APIs still return JSON 401).
+- Fixed panel token: set `panelToken` in config.json to reuse the same panel URL every start; it is kept across config saves and still stripped from panel exports.
+- 189 automated tests in `npm test` (7 new panel-token tests).
+
+### 中文
+- 面板令牌可用性修复：启动时把完整带令牌面板地址写入配置文件同目录 `panel-url.txt`（仅本机文件），终端运行时打印完整地址。无令牌打开 `/__panel` 显示双语提示页，引导去 `panel-url.txt` 复制完整地址，不再只返回 JSON 错误（面板 API 仍 JSON 401）。
+- 固定面板令牌：config.json 里设置 `panelToken` 后每次用同一面板地址，保存配置不丢失，面板导出仍脱敏不含它。
+- `npm test` 自动化测试 189 项（新增面板令牌测试 7 项）。
+
 ## v0.6.0 — 2026-12-30
 
 ### English

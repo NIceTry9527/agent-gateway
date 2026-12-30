@@ -26,7 +26,8 @@ A transparent local gateway plugin between AI agents and model providers: model 
 ```bash
 cp config.example.json config.json   # edit model queue; keys only as env/credential references
 PROVIDER_A_KEY=... node src/gateway.mjs
-# startup log prints the tokenized panel URL; binds 127.0.0.1 only
+# full tokenized panel URL is written to panel-url.txt next to config.json (and printed in a terminal); binds 127.0.0.1 only
+# open the panel by copying the URL from panel-url.txt; or fix panelToken in config.json to reuse one URL
 agent-gateway purge                  # clear local cache/logs/debug records/credential refs
 ```
 
@@ -42,7 +43,7 @@ All three protocol entrances are implemented; when the upstream protocol differs
 
 Boundary: subscription logins that forbid changing base_url (e.g. ChatGPT subscription) cannot be intercepted; this project does not pretend otherwise.
 
-## Features (v0.6.0)
+## Features (v0.6.1)
 
 - **Failover**: user-ordered queue (panel drag-and-drop), 429/5xx/network/TTFT-timeout triggers, circuit breaker with cooldown, sticky routing per conversation; manual mode (default) asks in the panel and warns about cache loss, per-trigger auto/manual overrides
 - **Concurrency**: global/per-model/per-conversation limits, queueing with priority (main > subagent > background), cancellable queue
@@ -57,6 +58,7 @@ Boundary: subscription logins that forbid changing base_url (e.g. ChatGPT subscr
 - **Sub-conversation splitting (v0.5.0)**: two modes — direct split (one very long message with multiple numbered, independent requirements) and discuss-first (multi-turn exploration; convergence signals such as an agreed conclusion trigger a preview, carrying the discussion conclusion as the shared prefix). Preview lists subtasks, goals, shared prefix, dependencies and estimated cache/cost saving; text splits by topic, coding by file/module. Confirm to export a request bundle or send subtasks in parallel to the selected model, with results summarized back in the panel. Never splits automatically. Split rules (v0.5.1): each sub-session is fixed to one module/subtask for its whole lifetime (duty card with name/scope/status in the panel; out-of-scope work returns to the main conversation); single-turn Q&A, look-up-one-line and no-tool short tasks stay in the main conversation and are never split out or padded with filler rounds; parallel scope is checked for overlap (same file/module merges into one fixed session, topic overlap is warned in the preview) and identical or near-identical prompts are deduplicated instead of being sent to multiple sessions
 - **Pre-send audit (v0.4.0, local self-check, for reference only, off by default)**: `audit.enabled=false` by default — no scanning, no blocking, zero overhead until manually enabled via the prominent panel switch. When enabled it scans outgoing requests locally for suspected injection, secret disclosure, personal information, over-long prompts and content types that may trigger provider-side review, with neutral segment/type/fix reminders. Each vendor and model has its own safety policy, so policies are matched case by case: `audit.policies` configures enabled categories, disposition (remind only / hold for confirmation / redact then send / disconnect on hit — immediate disconnect, nothing sent upstream, no confirmation wait; only when manually selected, priority disconnect > block > redact > remind), over-long threshold and custom words per provider (upstream hostname or provider name) and per model; requests resolve by target model (model-specific > provider > default), and the panel shows each model's effective policy source and lets you pick/edit policies. Built-in templates: general / strict / relaxed plus OpenAI / Anthropic / Google / DeepSeek / domestic-vendor styles — templates only adjust how strictly this local check reminds/blocks/redacts/disconnects, for reference only; see each provider's documentation. Secret/personal-information auto-redaction belongs to the independent redaction layer (`redaction`, on by default) and stays effective while the audit is off; it can be turned off separately. Local rules, zero network/reporting, redacted excerpts only; never rewrites content to evade provider review
 - **General text-generation compatibility (v0.6.0)**: not just agents — any software that can change its base URL (writing, translation, chat clients, IDE plugins, browser extensions) can point at the gateway. Entrances: OpenAI Chat/Responses with `/v1/models`, Anthropic Messages, Gemini `generateContent`/`streamGenerateContent` (SSE or JSON-array stream), Ollama `/api/chat` + `/api/generate` (NDJSON stream). Function calling, JSON mode, image parts and unknown fields are handled; each entrance is individually switchable (`modelList`/`gemini`/`ollama`). Software-category stats (writing/translation/chat/IDE/browser/agent/unknown) in both panel views; wizard loopback self-check with a built-in mock upstream, zero quota. Browser CORS off by default, configured origins only. Subscription logins and software that cannot change its API base URL cannot be routed through the gateway
+- **Panel access (v0.6.1)**: full tokenized panel URL in `panel-url.txt` next to the config; no-token visit shows a bilingual help page; optional fixed `panelToken` in config
 - **Every feature switchable**, panel and config file in sync
 
 ## Memory

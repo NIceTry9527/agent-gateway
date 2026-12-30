@@ -88,9 +88,35 @@ export function loadConfig(file) {
 export function saveConfig(cfg) {
   if (!cfg.__file) return false;
   const { __file, ...rest } = cfg;
-  fs.writeFileSync(__file, JSON.stringify(redactConfig(rest), null, 2));
+  const out = redactConfig(rest);
+  // A panelToken fixed in the local config file stays fixed across saves;
+  // it is still stripped from panel exports (redactConfig) and never logged.
+  if (rest.panelToken) out.panelToken = rest.panelToken;
+  fs.writeFileSync(__file, JSON.stringify(out, null, 2));
   return true;
 }
+export function panelUrl(cfg) {
+  return `http://127.0.0.1:${cfg.port}/__panel?token=${encodeURIComponent(cfg.panelToken || '')}`;
+}
+// The full tokenized panel URL is written next to the config file so the
+// user can always open the panel by copying it from panel-url.txt, even
+// when the gateway runs hidden with no console. Local file only.
+export function writePanelUrlFile(cfg) {
+  if (!cfg.__file || !cfg.panelToken) return null;
+  const file = path.join(path.dirname(path.resolve(cfg.__file)), 'panel-url.txt');
+  try { fs.writeFileSync(file, panelUrl(cfg) + '\n', { mode: 0o600 }); return file; }
+  catch (e) { log('panel-url write failed', e.message); return null; }
+}
+const panelTokenHelpHtml = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>Agent Gateway 面板 / Panel</title>
+<style>body{font-family:system-ui,sans-serif;background:#fff;color:#111;margin:0;display:grid;place-items:center;min-height:100vh}
+main{max-width:560px;padding:32px;line-height:1.7}code{background:#f2f2f7;padding:2px 6px;border-radius:6px}
+@media(prefers-color-scheme:dark){body{background:#000;color:#f5f5f7}code{background:#1c1c1e}}</style></head>
+<body><main><h1>需要面板令牌 / Panel token required</h1>
+<p>这个地址缺少令牌，所以进不了面板。请打开配置文件同目录下的 <code>panel-url.txt</code>，复制里面完整的面板地址（带 <code>?token=…</code>）到浏览器打开。</p>
+<p>This address is missing its token. Open <code>panel-url.txt</code> next to the config file and copy the full panel URL (including <code>?token=…</code>) into your browser.</p>
+<p>也可以在 config.json 里固定 <code>panelToken</code>，之后每次都用同一个地址。You can also fix <code>panelToken</code> in config.json to reuse the same URL every time.</p>
+</main></body></html>`;
 // Export never contains secrets: keys are references only, strip anything key-like.
 export function redactConfig(cfg) {
   const c = structuredClone(cfg);
@@ -261,6 +287,7 @@ export function createGateway(cfg) {
   cfg.requirePanelToken = true;
   if (!cfg.panelToken) cfg.panelToken = crypto.randomBytes(24).toString('hex');
   const panelToken = cfg.panelToken;
+  writePanelUrlFile(cfg);
   const state = createState();
   const semGlobal = new Semaphore(cfg.concurrency.global);
   const semModel = new Map(), semConv = new Map();
@@ -839,7 +866,13 @@ export function createGateway(cfg) {
         res.setHeader('cache-control', 'no-store'); res.setHeader('referrer-policy', 'no-referrer');
       }
       if (url.pathname.startsWith('/__panel')) {
-        if (!panelAuthed) return gatewayError(res, 401, 'panel token required');
+        if (!panelAuthed) {
+          if (url.pathname === '/__panel' || url.pathname === '/__panel/') {
+            res.writeHead(401, { 'content-type': 'text/html; charset=utf-8' });
+            return res.end(panelTokenHelpHtml);
+          }
+          return gatewayError(res, 401, 'panel token required');
+        }
         if (cfg.features.panel && (url.pathname === '/__panel' || url.pathname === '/__panel/')) {
           res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(panelHtml);
         }
@@ -1057,6 +1090,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { server } = createGateway(cfg);
   server.listen(cfg.port, '127.0.0.1', () => {
     log(`agent-gateway listening http://127.0.0.1:${cfg.port} models=${cfg.models.map(m => m.name).join(',') || '(none configured)'}`);
-    if (process.stdout.isTTY) console.log(`Panel: http://127.0.0.1:${cfg.port}/__panel?token=${encodeURIComponent(cfg.panelToken)}`);
+    if (process.stdout.isTTY) console.log(`Panel: ${panelUrl(cfg)}\nPanel URL file: ${path.join(path.dirname(path.resolve(cfgFile)), 'panel-url.txt')}`);
   });
 }
